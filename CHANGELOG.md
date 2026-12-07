@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.3.2](https://github.com/roquerodrigo/ha-midea-dishwasher/compare/v1.3.1...v1.3.2) (2026-12-07)
+
+### Improvements
+
+- Updated the midea-dishwasher-api library required by the integration to version 2.1.0. ([#110](https://github.com/roquerodrigo/ha-midea-dishwasher/pull/110))
+
 ## [1.3.1](https://github.com/roquerodrigo/ha-midea-dishwasher/compare/v1.3.0...v1.3.1) (2026-11-22)
 
 Commands sent to the dishwasher now wait for its acknowledgement, so failed commands are reported instead of appearing to succeed.

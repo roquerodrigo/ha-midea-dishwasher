@@ -1068,7 +1068,7 @@ lint = [
 [package.metadata.requires-dev]
 dev = [
     { name = "homeassistant", specifier = "==2026.9.2" },
-    { name = "midea-dishwasher-api", specifier = "==2.0.1" },
+    { name = "midea-dishwasher-api", specifier = "==2.1.0" },
     { name = "pre-commit", specifier = "==4.7.0" },
     { name = "pytest-homeassistant-custom-component", specifier = "==0.13.365" },
 ]
@@ -1478,14 +1478,14 @@ wheels = [
 
 [[package]]
 name = "midea-dishwasher-api"
-version = "2.0.1"
+version = "2.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cryptography" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/80/5e/677db635804f9bfe6273a2f251094edc3c865f56cdd36a23a90b23ca5aec/midea_dishwasher_api-2.0.1.tar.gz", hash = "sha256:f608bb0d4401e2ceb23621cb5b2aa4849d8e4d5df28e49dfeab98c701869dcb0", size = 24908, upload-time = "2026-11-22T11:26:18.451Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b0/67/60941282403726d85cfefb0b42b4edf7945416b33be73132847ffbd5831b/midea_dishwasher_api-2.1.0.tar.gz", hash = "sha256:c8e4118c864d71b42afdb1fdc3d97626d43ef43a14addc1a79609567b458f92e", size = 30862, upload-time = "2026-11-30T14:22:16.219Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f2/35/45a925d6aa53c6e3a9991af4885ce11dce77a2d47da05a834e83ea9fd3ab/midea_dishwasher_api-2.0.1-py3-none-any.whl", hash = "sha256:2b9a5219f05cd83e29646839e7aa617dc35808171dc21867a0924fc799ac3c48", size = 24192, upload-time = "2026-11-22T11:26:17.537Z" },
+    { url = "https://files.pythonhosted.org/packages/68/20/f9fbec6c5225ddbfddb8f98c3ad634a94c474c297f63345823c4beb87123/midea_dishwasher_api-2.1.0-py3-none-any.whl", hash = "sha256:debeeb748aa05e154e8852de8cae0602675a7c25c0499799ba159edc44b210dd", size = 28638, upload-time = "2026-11-30T14:22:15.366Z" },
 ]
 
 [[package]]

@@ -45,10 +45,10 @@ class MideaDishwasherFlowHandler(ConfigFlow, domain=DOMAIN):
         config: MideaDishwasherConfigData | None = None
         if user_input is not None:
             config = _normalize(user_input)
+            await self.async_set_unique_id(str(config["device_id"]))
+            self._abort_if_unique_id_configured()
             errors = await self._async_validate(config)
             if not errors:
-                await self.async_set_unique_id(str(config["device_id"]))
-                self._abort_if_unique_id_configured()
                 return self.async_create_entry(
                     title=f"Midea Dishwasher ({config['host']})",
                     data=config,
@@ -95,14 +95,14 @@ class MideaDishwasherFlowHandler(ConfigFlow, domain=DOMAIN):
         config = cast("MideaDishwasherConfigData", entry.data)
         if user_input is not None:
             config = _normalize(user_input)
+            await self.async_set_unique_id(str(config["device_id"]))
+            self._abort_if_unique_id_mismatch(reason="wrong_device")
             is_loaded = entry.state is ConfigEntryState.LOADED
             async with (
                 entry.runtime_data.client.async_paused() if is_loaded else nullcontext()
             ):
                 errors = await self._async_validate(config)
             if not errors:
-                await self.async_set_unique_id(str(config["device_id"]))
-                self._abort_if_unique_id_mismatch(reason="wrong_device")
                 return self.async_update_reload_and_abort(entry, data_updates=config)
         return self.async_show_form(
             step_id=step_id,

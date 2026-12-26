@@ -1,4 +1,5 @@
 import asyncio
+import logging
 
 import pytest
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
@@ -56,7 +57,7 @@ async def test_user_creates_the_entry(hass):
     assert (flow["type"], flow["step_id"]) == (FlowResultType.FORM, "user")
     result = await _submit(hass, flow, USER_INPUT)
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "Midea Dishwasher (192.168.5.100)"
+    assert result["title"] == f"Midea Dishwasher ({USER_INPUT['host']})"
     assert result["data"] == USER_INPUT
     assert result["result"].unique_id == str(USER_INPUT["device_id"])
     assert result["result"].state is ConfigEntryState.LOADED
@@ -64,7 +65,7 @@ async def test_user_creates_the_entry(hass):
 
 async def test_user_stores_the_input_clean(hass):
     typed = {
-        "host": " 192.168.5.100 ",
+        "host": f" {USER_INPUT['host']} ",
         "port": 6444.0,
         "device_id": float(USER_INPUT["device_id"]),
         "token": f" {USER_INPUT['token'].upper()} ",
@@ -95,9 +96,10 @@ async def test_malformed_credentials_are_never_sent(hass, dishwasher, changes):
     assert not dishwasher.connections
 
 
-async def test_user_aborts_on_a_configured_dishwasher(hass, config_entry):
+async def test_user_aborts_on_a_configured_dishwasher(hass, config_entry, dishwasher):
     result = await _submit(hass, await _start_user_flow(hass), USER_INPUT)
     assert result["reason"] == "already_configured"
+    assert not dishwasher.connections
 
 
 @UPDATES
@@ -116,11 +118,63 @@ async def test_new_data_reloads_a_loaded_entry_once(
 
 
 @UPDATES
-async def test_another_dishwasher_is_refused(hass, loaded_entry, start, reason):
+async def test_another_dishwasher_is_refused(
+    hass, loaded_entry, dishwasher, start, reason
+):
     flow = await getattr(loaded_entry, start)(hass)
+    dishwasher.connections.clear()
     result = await _submit(hass, flow, OTHER_DISHWASHER)
     assert result["reason"] == "wrong_device"
     assert loaded_entry.data == USER_INPUT
+    assert not dishwasher.connections
+
+
+@pytest.mark.parametrize("start", ["start_reauth_flow", "start_reconfigure_flow", None])
+async def test_a_form_with_an_error_keeps_what_was_typed(
+    hass, config_entry, dishwasher, start
+):
+    typed = NEW_INPUT | {"port": 6445, "token": "12" * 64, "key": "34" * 32}
+    if start is None:
+        typed["device_id"] = 999
+        flow = await _start_user_flow(hass)
+    else:
+        flow = await getattr(config_entry, start)(hass)
+    dishwasher.handshake = REJECTED_HANDSHAKE
+    result = await _submit(hass, flow, typed)
+    assert result["errors"] == {"base": "auth"}
+    fields = result["data_schema"].schema
+    assert {str(field): field.default() for field in fields} == typed
+
+
+async def test_the_form_hides_the_credentials(hass):
+    flow = await _start_user_flow(hass)
+    hidden = {
+        str(field)
+        for field, value in flow["data_schema"].schema.items()
+        if value.config.get("type") == "password"
+    }
+    assert hidden == {"token", "key"}
+
+
+@ERRORS
+async def test_a_failure_never_logs_the_credentials(
+    hass, dishwasher, caplog, failure, error
+):
+    caplog.set_level(logging.DEBUG)
+    flow = await _start_user_flow(hass)
+    _fail(dishwasher, failure)
+    await _submit(hass, flow, USER_INPUT)
+    assert "custom_components.midea_dishwasher" in caplog.text
+    assert USER_INPUT["token"] not in caplog.text
+    assert USER_INPUT["key"] not in caplog.text
+
+
+@pytest.mark.parametrize("field", ["token", "key"])
+async def test_a_malformed_credential_is_never_logged(hass, caplog, field):
+    caplog.set_level(logging.DEBUG)
+    flow = await _start_user_flow(hass)
+    await _submit(hass, flow, USER_INPUT | {field: "zz" * 40})
+    assert "zz" * 40 not in caplog.text
 
 
 @ERRORS

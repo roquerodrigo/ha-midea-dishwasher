@@ -10,6 +10,13 @@
                     "device_id": "ID do dispositivo",
                     "token": "Token (hex)",
                     "key": "Chave (hex)"
+                },
+                "data_description": {
+                    "host": "O endereço da lava-louças na sua rede. Reserve um endereço fixo no roteador.",
+                    "port": "A porta local da lava-louças. É quase sempre 6444.",
+                    "device_id": "O número que identifica a lava-louças na nuvem da Midea.",
+                    "token": "O token que a nuvem da Midea emitiu para esta lava-louças, com 128 caracteres hexadecimais.",
+                    "key": "A chave que acompanha o token, com 64 caracteres hexadecimais."
                 }
             },
             "reauth_confirm": {
@@ -21,6 +28,13 @@
                     "device_id": "ID do dispositivo",
                     "token": "Token (hex)",
                     "key": "Chave (hex)"
+                },
+                "data_description": {
+                    "host": "O endereço da lava-louças na sua rede. Reserve um endereço fixo no roteador.",
+                    "port": "A porta local da lava-louças. É quase sempre 6444.",
+                    "device_id": "O número que identifica a lava-louças na nuvem da Midea.",
+                    "token": "O token que a nuvem da Midea emitiu para esta lava-louças, com 128 caracteres hexadecimais.",
+                    "key": "A chave que acompanha o token, com 64 caracteres hexadecimais."
                 }
             },
             "reconfigure": {
@@ -32,6 +46,13 @@
                     "device_id": "ID do dispositivo",
                     "token": "Token (hex)",
                     "key": "Chave (hex)"
+                },
+                "data_description": {
+                    "host": "O endereço da lava-louças na sua rede. Reserve um endereço fixo no roteador.",
+                    "port": "A porta local da lava-louças. É quase sempre 6444.",
+                    "device_id": "O número que identifica a lava-louças na nuvem da Midea.",
+                    "token": "O token que a nuvem da Midea emitiu para esta lava-louças, com 128 caracteres hexadecimais.",
+                    "key": "A chave que acompanha o token, com 64 caracteres hexadecimais."
                 }
             }
         },
@@ -52,9 +73,12 @@
         "step": {
             "init": {
                 "title": "Opções",
-                "description": "Ajuste polling e outros comportamentos desta entrada.",
+                "description": "Escolha a frequência de leitura da lava-louças.",
                 "data": {
                     "scan_interval": "Intervalo de polling (segundos)"
+                },
+                "data_description": {
+                    "scan_interval": "De quanto em quanto tempo o Home Assistant lê a lava-louças, a partir de 10 segundos."
                 }
             }
         }

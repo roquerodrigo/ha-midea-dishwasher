@@ -10,6 +10,13 @@
                     "device_id": "Device ID",
                     "token": "Token (hex)",
                     "key": "Key (hex)"
+                },
+                "data_description": {
+                    "host": "The address of the dishwasher on your network. Give it a fixed one in your router.",
+                    "port": "The local port of the dishwasher. It is almost always 6444.",
+                    "device_id": "The number that identifies the dishwasher in Midea's cloud.",
+                    "token": "The token Midea's cloud issued for this dishwasher, with 128 hexadecimal characters.",
+                    "key": "The key that goes with the token, with 64 hexadecimal characters."
                 }
             },
             "reauth_confirm": {
@@ -21,6 +28,13 @@
                     "device_id": "Device ID",
                     "token": "Token (hex)",
                     "key": "Key (hex)"
+                },
+                "data_description": {
+                    "host": "The address of the dishwasher on your network. Give it a fixed one in your router.",
+                    "port": "The local port of the dishwasher. It is almost always 6444.",
+                    "device_id": "The number that identifies the dishwasher in Midea's cloud.",
+                    "token": "The token Midea's cloud issued for this dishwasher, with 128 hexadecimal characters.",
+                    "key": "The key that goes with the token, with 64 hexadecimal characters."
                 }
             },
             "reconfigure": {
@@ -32,6 +46,13 @@
                     "device_id": "Device ID",
                     "token": "Token (hex)",
                     "key": "Key (hex)"
+                },
+                "data_description": {
+                    "host": "The address of the dishwasher on your network. Give it a fixed one in your router.",
+                    "port": "The local port of the dishwasher. It is almost always 6444.",
+                    "device_id": "The number that identifies the dishwasher in Midea's cloud.",
+                    "token": "The token Midea's cloud issued for this dishwasher, with 128 hexadecimal characters.",
+                    "key": "The key that goes with the token, with 64 hexadecimal characters."
                 }
             }
         },
@@ -52,9 +73,12 @@
         "step": {
             "init": {
                 "title": "Options",
-                "description": "Tune polling and other behaviour for this entry.",
+                "description": "Choose how often the dishwasher is read.",
                 "data": {
                     "scan_interval": "Polling interval (seconds)"
+                },
+                "data_description": {
+                    "scan_interval": "How often Home Assistant reads the dishwasher, 10 seconds or more."
                 }
             }
         }

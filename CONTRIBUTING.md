@@ -9,8 +9,9 @@ with:
 
 - the Home Assistant version, the integration version and the dishwasher model;
 - what you did, what you expected and what happened;
-- the diagnostics downloaded from the integration's menu (the token, the key
-  and the device ID are redacted) and the relevant debug log lines.
+- the diagnostics downloaded from the integration's menu (the address, the
+  token, the key and the device ID are redacted) and the relevant debug log
+  lines. The log can show the address of the dishwasher, so review it first.
 
 ## Development setup
 
@@ -23,8 +24,8 @@ scripts/develop    # run Home Assistant at http://localhost:8123 with this integ
 ```
 
 `scripts/develop` uses the configuration in [`config/`](config/), with debug
-logging enabled for the integration. A bare `uv sync` does not install the
-dev and lint groups, so use `scripts/setup`.
+logging enabled for the integration. A bare `uv sync` does not install
+the lint group, so use `scripts/setup`.
 
 ## Checks
 
@@ -33,15 +34,26 @@ Assistant Marketplace validation. `pre-commit install` runs the first three on
 every commit, with the same tool versions.
 
 ```bash
-uv run ruff format .                              # format
-uv run ruff check . --fix                         # lint
-uv run mypy custom_components/midea_dishwasher    # type-check
-uv run pytest                                     # tests, coverage must stay at 90 % or more
+uv run ruff format --check .    # format
+uv run ruff check .             # lint
+uv run mypy                     # type-check
+uv run pytest                   # tests, coverage must stay at 90 % or more
 ```
 
 `scripts/lint` runs all four in that order.
 
+The tests never reach a real dishwasher. `tests/dishwasher.py` answers in its
+place, under the real library.
+
 Read [CODE_STYLE.md](CODE_STYLE.md) before adding or restructuring code.
+
+## Updating Home Assistant
+
+The integration always runs on the latest stable Home Assistant. The version is
+written three times, and `tests/test_versions.py` keeps the three equal:
+`homeassistant` and `pytest-homeassistant` in `pyproject.toml`, and
+`homeassistant` in `hacs.json`. Dependabot proposes the first two in one pull
+request; push the new minimum in `hacs.json` to its branch.
 
 ## Pull requests
 

@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING
 
-from homeassistant.config_entries import SOURCE_REAUTH
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.helpers.update_coordinator import (
     DataUpdateCoordinator,
     UpdateFailed,
@@ -20,9 +20,9 @@ from ..const import (
     REFUSED_HANDSHAKES_BEFORE_REAUTH,
     UNREACHABLE_POLLS_BEFORE_ISSUE,
 )
-from ..repairs import (
-    async_clear_unreachable_device_issue,
-    async_raise_unreachable_device_issue,
+from ..issues import (
+    async_create_unreachable_device_issue,
+    async_delete_unreachable_device_issue,
 )
 from .refused_handshakes import (
     async_count_refused_handshake,
@@ -81,7 +81,7 @@ class MideaDishwasherStatusCoordinator(DataUpdateCoordinator["MideaDishwasherSta
                 raise _failed(UpdateFailedUnreachable, exception) from exception
             raise _failed(UpdateFailed, exception) from exception
         self._unreachable_polls = 0
-        async_clear_unreachable_device_issue(self.hass)
+        async_delete_unreachable_device_issue(self.hass, self.config_entry)
         async_forget_refused_handshakes(self.hass, self.config_entry.entry_id)
         self._withdraw_reauth()
         return status
@@ -106,10 +106,17 @@ class MideaDishwasherStatusCoordinator(DataUpdateCoordinator["MideaDishwasherSta
             self.hass.config_entries.flow.async_abort(flow["flow_id"])
 
     def _register_unreachable_poll(self) -> None:
-        """Count a poll nobody answered, raising the repair issue once persistent."""
+        """
+        Count a poll nobody answered, creating the issue once there are several.
+
+        A poll that ends while the entry unloads would leave the issue behind.
+        """
         self._unreachable_polls += 1
-        if self._unreachable_polls >= UNREACHABLE_POLLS_BEFORE_ISSUE:
-            async_raise_unreachable_device_issue(self.hass)
+        if (
+            self._unreachable_polls >= UNREACHABLE_POLLS_BEFORE_ISSUE
+            and self.config_entry.state is ConfigEntryState.LOADED
+        ):
+            async_create_unreachable_device_issue(self.hass, self.config_entry)
 
 
 def _failed[Failure: UpdateFailed](

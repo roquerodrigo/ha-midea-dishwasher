@@ -62,14 +62,7 @@
     "issues": {
         "unreachable_device": {
             "title": "Lava-louças inacessível",
-            "fix_flow": {
-                "step": {
-                    "confirm": {
-                        "title": "Verifique sua lava-louças",
-                        "description": "Não foi possível alcançar a lava-louças na rede LAN. Confirme que ela está ligada, na mesma rede e que o IP não mudou."
-                    }
-                }
-            }
+            "description": "**{name}** não responde na rede. Confirme que a lava-louças está ligada e conectada à mesma rede. Se o endereço IP mudou, abra a integração e selecione **Reconfigurar**. Este aviso some quando a lava-louças responder."
         }
     },
     "exceptions": {

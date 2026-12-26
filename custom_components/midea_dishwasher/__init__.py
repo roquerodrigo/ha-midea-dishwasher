@@ -1,6 +1,7 @@
 """Midea Dishwasher integration for Home Assistant."""
 
 from datetime import timedelta
+from functools import partial
 from typing import TYPE_CHECKING, cast
 
 from homeassistant.const import CONF_SCAN_INTERVAL, Platform
@@ -12,6 +13,7 @@ from .coordinators import (
     MideaDishwasherStatusCoordinator,
     async_forget_refused_handshakes,
 )
+from .issues import async_delete_unreachable_device_issue
 from .models import MideaDishwasherData
 from .services import async_register_services
 
@@ -72,6 +74,7 @@ async def async_setup_entry(
     )
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = MideaDishwasherData(client=client, coordinator=coordinator)
+    entry.async_on_unload(partial(async_delete_unreachable_device_issue, hass, entry))
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
@@ -98,4 +101,5 @@ async def async_remove_entry(
     entry: MideaDishwasherConfigEntry,
 ) -> None:
     """Forget what outlives an entry that was never loaded or failed to unload."""
+    async_delete_unreachable_device_issue(hass, entry)
     async_forget_refused_handshakes(hass, entry.entry_id)

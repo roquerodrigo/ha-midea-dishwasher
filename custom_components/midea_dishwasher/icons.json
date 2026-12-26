@@ -1,0 +1,7 @@
+{
+    "services": {
+        "start_cycle": {
+            "service": "mdi:dishwasher"
+        }
+    }
+}

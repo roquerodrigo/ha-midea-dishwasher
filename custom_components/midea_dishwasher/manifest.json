@@ -1,13 +1,23 @@
 {
   "domain": "midea_dishwasher",
   "name": "Midea Dishwasher",
+  "categories": [
+    "appliances_cleaning"
+  ],
   "codeowners": [
     "@roquerodrigo"
   ],
   "config_flow": true,
+  "connectivity": [
+    "network"
+  ],
   "documentation": "https://github.com/roquerodrigo/ha-midea-dishwasher",
+  "integration_type": "device",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/roquerodrigo/ha-midea-dishwasher/issues",
+  "loggers": [
+    "midea_dishwasher_api"
+  ],
   "requirements": [
     "midea-dishwasher-api==2.1.0"
   ],

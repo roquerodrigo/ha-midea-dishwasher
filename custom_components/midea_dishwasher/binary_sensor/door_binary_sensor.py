@@ -22,5 +22,6 @@ class MideaDishwasherDoorBinarySensor(MideaDishwasherEntity, BinarySensorEntity)
 
     @property
     def is_on(self) -> bool | None:
-        """Return whether the door is open."""
-        return not self.coordinator.data.door_closed
+        """Return whether the door is open, or None when the answer left it out."""
+        door_closed = self.coordinator.data.door_closed
+        return None if door_closed is None else not door_closed

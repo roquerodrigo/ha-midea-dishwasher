@@ -1,6 +1,13 @@
 import pytest
+from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 
-from ..dishwasher import DOOR_CLOSED, RINSE_AID_LACK, SALT_LACK
+from ..dishwasher import (
+    ACKNOWLEDGEMENT,
+    DOOR_CLOSED,
+    RINSE_AID_LACK,
+    SALT_LACK,
+    status_body,
+)
 
 
 @pytest.mark.parametrize(
@@ -19,3 +26,17 @@ from ..dishwasher import DOOR_CLOSED, RINSE_AID_LACK, SALT_LACK
 async def test_states(hass, poll, entity, changes, state):
     await poll(**changes)
     assert hass.states.get(f"binary_sensor.dishwasher_{entity}").state == state
+
+
+@pytest.mark.parametrize(
+    ("body", "state"),
+    [(ACKNOWLEDGEMENT, STATE_UNAVAILABLE), (status_body()[:4], STATE_UNKNOWN)],
+    ids=["no status", "short status"],
+)
+async def test_what_the_dishwasher_did_not_say_is_not_a_state(
+    hass, poll, dishwasher, body, state
+):
+    dishwasher.status = body
+    await poll()
+    states = {entity.state for entity in hass.states.async_all("binary_sensor")}
+    assert states == {state}

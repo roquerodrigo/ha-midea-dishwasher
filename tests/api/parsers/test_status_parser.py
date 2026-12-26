@@ -4,9 +4,10 @@ import pytest
 from midea_dishwasher_api.protocol import assemble_frame
 from midea_dishwasher_api.state import decode_response
 
+from custom_components.midea_dishwasher.api import MideaDishwasherApiClientError
 from custom_components.midea_dishwasher.api.parsers import parse_status
 
-from ...dishwasher import QUERY, RINSE_AID_LACK, SALT_LACK, status_body
+from ...dishwasher import ACKNOWLEDGEMENT, QUERY, RINSE_AID_LACK, SALT_LACK, status_body
 
 
 def _parse(body):
@@ -54,3 +55,25 @@ def test_the_flags():
 )
 def test_a_value_the_library_does_not_know_is_none(byte, field):
     assert getattr(_parse(status_body(**{byte: 0x63})), field) is None
+
+
+@pytest.mark.parametrize("body", [ACKNOWLEDGEMENT, b"\x08", b""])
+def test_an_answer_without_a_status_is_an_error(body):
+    with pytest.raises(MideaDishwasherApiClientError):
+        _parse(body)
+
+
+@pytest.mark.parametrize("length", range(2, 12))
+def test_a_short_answer_leaves_nothing_that_looks_real(length):
+    """The body is all ones, so that only a default of the library is falsy."""
+    status = asdict(_parse((b"\x08" + b"\x03" + b"\x01" * 44)[:length]))
+    assert not [field for field, value in status.items() if value in {False, "none"}]
+    assert status["door_closed"] is None
+    assert status["error_code"] is None
+
+
+def test_the_shortest_complete_answer():
+    status = _parse(status_body()[:12])
+    assert status.door_closed is True
+    assert status.error_code == "none"
+    assert status.bright is None

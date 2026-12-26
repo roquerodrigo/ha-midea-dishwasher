@@ -77,6 +77,9 @@ class MideaDishwasherCycleProgressSensor(
 
     def _record_cycle_total(self) -> None:
         """Track the longest remaining time seen during the current cycle."""
+        if self.coordinator.data.cycle_state is None:
+            # An unknown state does not mean that the cycle ended.
+            return
         if not self._is_running():
             self._cycle_total_minutes = None
             return

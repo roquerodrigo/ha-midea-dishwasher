@@ -20,7 +20,7 @@ class MideaDishwasherPowerSwitch(MideaDishwasherEntity, SwitchEntity):
         return f"{self.coordinator.config_entry.entry_id}_power"
 
     @property
-    def is_on(self) -> bool | None:
+    def is_on(self) -> bool:
         """Return whether the dishwasher is on."""
         return self.coordinator.data.machine_state == MachineState.POWER_ON
 

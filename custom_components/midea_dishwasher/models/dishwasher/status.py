@@ -7,7 +7,7 @@ from dataclasses import dataclass
 class MideaDishwasherStatus:
     """Status the dishwasher reported, where None is what it did not say."""
 
-    machine_state: str | None
+    machine_state: str
     cycle_state: str | None
     mode: str | None
     extra_drying: bool | None

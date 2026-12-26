@@ -2,6 +2,8 @@ import pytest
 from homeassistant.core import State
 from pytest_homeassistant.common import mock_restore_cache
 
+from ..dishwasher import status_body
+
 ENTITY_ID = "sensor.dishwasher_cycle_progress"
 
 
@@ -29,6 +31,18 @@ async def test_a_longer_time_left_is_the_new_length(progress):
 async def test_the_length_is_dropped_when_the_cycle_ends(progress):
     assert await progress(cycle_state=1) == ("unknown", None)
     assert await progress(left_time=20) == ("0", 20)
+
+
+async def test_an_unknown_state_keeps_the_length(progress):
+    assert await progress(cycle_state=0x63) == ("unknown", 42)
+    assert await progress(left_time=21) == ("50", 42)
+
+
+async def test_a_missing_time_left_keeps_the_length(hass, poll, dishwasher):
+    dishwasher.status = status_body()[:4]
+    await poll()
+    state = hass.states.get(ENTITY_ID)
+    assert (state.state, state.attributes["cycle_total_minutes"]) == ("unknown", 42)
 
 
 async def test_a_cycle_without_a_length_has_no_progress(progress):

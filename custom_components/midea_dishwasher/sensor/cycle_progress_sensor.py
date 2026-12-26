@@ -1,6 +1,4 @@
-"""Cycle-progress sensor: percentage of the running cycle already elapsed."""
-
-from __future__ import annotations
+"""Sensor of how much of the running cycle is done."""
 
 from typing import TYPE_CHECKING
 
@@ -9,19 +7,16 @@ from homeassistant.const import PERCENTAGE
 from homeassistant.helpers.restore_state import RestoreEntity
 from midea_dishwasher_api import CycleState
 
-from ..entity import MideaDishwasherEntity
+from ..entities import MideaDishwasherEntity
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from homeassistant.core import State
 
-    from ..coordinator import MideaDishwasherDataUpdateCoordinator
-    from ..data import MideaDishwasherStatusData
+    from ..coordinators import MideaDishwasherStatusCoordinator
 
 ATTR_CYCLE_TOTAL_MINUTES = "cycle_total_minutes"
-
-_FULL_PERCENTAGE = 100
 
 
 class MideaDishwasherCycleProgressSensor(
@@ -30,35 +25,34 @@ class MideaDishwasherCycleProgressSensor(
     """
     Percentage sensor derived from the minutes left in the running cycle.
 
-    The device reports no elapsed time, so the cycle duration is the longest
-    ``left_time`` seen since the cycle started and is restored on reload —
-    otherwise a restart mid-cycle would restart the percentage at zero.
+    The device reports no elapsed time, so the length of the cycle is the longest
+    time left seen since the cycle started. It is restored after a restart, which
+    would otherwise start the percentage from zero.
     """
 
-    _attr_translation_key = "cycle_progress"
     _attr_icon = "mdi:percent"
     _attr_native_unit_of_measurement = PERCENTAGE
     _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_translation_key = "cycle_progress"
 
-    def __init__(self, coordinator: MideaDishwasherDataUpdateCoordinator) -> None:
+    def __init__(self, coordinator: MideaDishwasherStatusCoordinator) -> None:
         """Initialize the sensor with no cycle duration recorded yet."""
         super().__init__(coordinator)
         self._cycle_total_minutes: int | None = None
 
     @property
     def unique_id(self) -> str:
-        """Return a unique id derived from entry id."""
+        """Return a unique id derived from the config entry id."""
         return f"{self.coordinator.config_entry.entry_id}_cycle_progress"
 
     @property
     def native_value(self) -> int | None:
         """Return the elapsed percentage, or None when no cycle is running."""
-        left_time = self._left_time() if self._is_running() else None
+        left_time = self.coordinator.data.left_time if self._is_running() else None
         total = self._cycle_total_minutes
-        if left_time is None or total is None or total <= 0:
+        if left_time is None or not total:
             return None
-        elapsed_percentage = round((total - left_time) / total * 100)
-        return min(max(elapsed_percentage, 0), _FULL_PERCENTAGE)
+        return round((total - left_time) / total * 100)
 
     @property
     def extra_state_attributes(self) -> Mapping[str, int]:
@@ -80,10 +74,13 @@ class MideaDishwasherCycleProgressSensor(
 
     def _record_cycle_total(self) -> None:
         """Track the longest remaining time seen during the current cycle."""
+        if self.coordinator.data.cycle_state is None:
+            # An unknown state does not mean that the cycle ended.
+            return
         if not self._is_running():
             self._cycle_total_minutes = None
             return
-        left_time = self._left_time()
+        left_time = self.coordinator.data.left_time
         if left_time is None:
             return
         if self._cycle_total_minutes is None or left_time > self._cycle_total_minutes:
@@ -97,12 +94,6 @@ class MideaDishwasherCycleProgressSensor(
         if isinstance(total, int) and total > 0:
             self._cycle_total_minutes = total
 
-    def _left_time(self) -> int | None:
-        """Return the remaining minutes from the latest status payload."""
-        data: MideaDishwasherStatusData | None = self.coordinator.data
-        return data["left_time"] if data is not None else None
-
     def _is_running(self) -> bool:
-        """Return whether the device reports a cycle in progress."""
-        data: MideaDishwasherStatusData | None = self.coordinator.data
-        return data is not None and data["cycle_state"] == CycleState.WORK
+        """Return whether the dishwasher reports a cycle in progress."""
+        return self.coordinator.data.cycle_state == CycleState.WORK

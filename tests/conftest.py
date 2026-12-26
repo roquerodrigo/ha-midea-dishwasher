@@ -1,36 +1,14 @@
-from __future__ import annotations
-
-import copy
 from typing import TYPE_CHECKING
-from unittest.mock import AsyncMock, patch
 
 import pytest
+from pytest_homeassistant.common import MockConfigEntry
 
-# Pre-import the integration so submodule attribute lookups succeed even when
-# only one test file is collected (fixtures patch
-# ``custom_components.midea_dishwasher.MideaDishwasherApiClient`` and rely on
-# the submodule being attached to the namespace package).
-import custom_components.midea_dishwasher  # noqa: F401
+from custom_components.midea_dishwasher.const import DOMAIN
+
+from .dishwasher import FakeDishwasher, status_body
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
-
-pytest_plugins = "pytest_homeassistant_custom_component"
-
-SAMPLE_STATUS = {
-    "machine_state": "power_on",
-    "cycle_state": "work",
-    "mode": "eco",
-    "extra_drying": True,
-    "wash_stage": "main_wash",
-    "error_code": "none",
-    "left_time": 42,
-    "door_closed": True,
-    "bright_lack": False,
-    "bright": 3,
-    "softwater_lack": False,
-    "temperature": 21,
-}
+    from collections.abc import Awaitable, Callable, Generator
 
 VALID_TOKEN = "ab" * 64
 VALID_KEY = "cd" * 32
@@ -43,45 +21,53 @@ USER_INPUT = {
 }
 
 
-@pytest.fixture
-def sample_status() -> dict:
-    return copy.deepcopy(SAMPLE_STATUS)
+@pytest.fixture(autouse=True)
+def fail_on_deprecated_usage(caplog) -> Generator:
+    yield
+    assert not [
+        record.getMessage()
+        for phase in ("setup", "call")
+        for record in caplog.get_records(phase)
+        if record.name == "homeassistant.helpers.frame"
+    ]
+
+
+@pytest.fixture(autouse=True)
+def dishwasher() -> Generator[FakeDishwasher]:
+    """Stand in for the network, so that no test reaches a real dishwasher."""
+    with FakeDishwasher().on_the_network() as dishwasher:
+        yield dishwasher
+        dishwasher.may_answer.set()
+        dishwasher.may_shake_hands.set()
 
 
 @pytest.fixture
-def enable_custom_integrations(hass) -> None:
-    from homeassistant.loader import DATA_CUSTOM_COMPONENTS
-
-    hass.data.pop(DATA_CUSTOM_COMPONENTS, None)
-
-
-@pytest.fixture
-def mock_api_client(sample_status: dict) -> Generator:
-    with patch(
-        "custom_components.midea_dishwasher.MideaDishwasherApiClient"
-    ) as mock_class:
-        instance = mock_class.return_value
-        instance.async_get_status = AsyncMock(return_value=sample_status)
-        instance.async_power_on = AsyncMock(return_value=None)
-        instance.async_power_off = AsyncMock(return_value=None)
-        instance.async_cancel_work = AsyncMock(return_value=None)
-        instance.async_set_bright = AsyncMock(return_value=None)
-        instance.async_start_cycle = AsyncMock(return_value=None)
-        yield instance
-
-
-@pytest.fixture
-async def setup_integration(hass, mock_api_client, enable_custom_integrations):
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
-
-    from custom_components.midea_dishwasher.const import DOMAIN
-
+def config_entry(hass) -> MockConfigEntry:
     entry = MockConfigEntry(
         domain=DOMAIN,
+        title=f"Midea Dishwasher ({USER_INPUT['host']})",
         data=USER_INPUT,
         unique_id=str(USER_INPUT["device_id"]),
     )
     entry.add_to_hass(hass)
-    await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
     return entry
+
+
+@pytest.fixture
+async def loaded_entry(hass, config_entry) -> MockConfigEntry:
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    return config_entry
+
+
+@pytest.fixture
+def poll(hass, loaded_entry, dishwasher) -> Callable[..., Awaitable[None]]:
+    """Return how to poll, optionally after some fields of the status changed."""
+
+    async def _poll(**changes: int) -> None:
+        if changes:
+            dishwasher.status = status_body(**changes)
+        await loaded_entry.runtime_data.coordinator.async_refresh()
+        await hass.async_block_till_done()
+
+    return _poll

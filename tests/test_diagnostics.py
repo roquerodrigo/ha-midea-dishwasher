@@ -1,42 +1,25 @@
-from __future__ import annotations
+import json
 
 from custom_components.midea_dishwasher.diagnostics import (
     async_get_config_entry_diagnostics,
 )
 
-
-async def test_diagnostics_redacts_token(hass, setup_integration):
-    diag = await async_get_config_entry_diagnostics(hass, setup_integration)
-    assert diag["entry"]["data"]["token"] == "**REDACTED**"
+from .conftest import USER_INPUT
 
 
-async def test_diagnostics_redacts_key(hass, setup_integration):
-    diag = await async_get_config_entry_diagnostics(hass, setup_integration)
-    assert diag["entry"]["data"]["key"] == "**REDACTED**"
+async def test_diagnostics_hold_no_identifier(hass, loaded_entry):
+    diagnostics = await async_get_config_entry_diagnostics(hass, loaded_entry)
+    assert diagnostics["entry"]["data"]["port"] == USER_INPUT["port"]
+    assert diagnostics["coordinator_data"]["machine_state"] == "power_on"
+    dump = json.dumps(diagnostics)
+    identifiers = [str(USER_INPUT[key]) for key in USER_INPUT if key != "port"]
+    assert not [value for value in identifiers if value in dump]
 
 
-async def test_diagnostics_keeps_host_visible(hass, setup_integration):
-    diag = await async_get_config_entry_diagnostics(hass, setup_integration)
-    assert diag["entry"]["data"]["host"] == "192.168.5.100"
-
-
-async def test_diagnostics_redacts_device_id(hass, setup_integration):
-    diag = await async_get_config_entry_diagnostics(hass, setup_integration)
-    assert diag["entry"]["data"]["device_id"] == "**REDACTED**"
-
-
-async def test_diagnostics_includes_entry_metadata(hass, setup_integration):
-    diag = await async_get_config_entry_diagnostics(hass, setup_integration)
-    assert diag["entry"]["domain"] == "midea_dishwasher"
-    assert diag["entry"]["version"] == 1
-    assert "title" in diag["entry"]
-
-
-async def test_diagnostics_includes_coordinator_data(hass, setup_integration):
-    diag = await async_get_config_entry_diagnostics(hass, setup_integration)
-    assert diag["coordinator_data"]["machine_state"] == "power_on"
-
-
-async def test_diagnostics_options_redacted_when_present(hass, setup_integration):
-    diag = await async_get_config_entry_diagnostics(hass, setup_integration)
-    assert isinstance(diag["entry"]["options"], dict)
+async def test_diagnostics_of_an_entry_that_failed_to_load(
+    hass, config_entry, dishwasher
+):
+    dishwasher.unreachable = OSError(113, "No route to host")
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    diagnostics = await async_get_config_entry_diagnostics(hass, config_entry)
+    assert diagnostics["coordinator_data"] is None

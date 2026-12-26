@@ -1,42 +1,48 @@
 """Midea Dishwasher integration for Home Assistant."""
 
-from __future__ import annotations
-
 from datetime import timedelta
+from functools import partial
 from typing import TYPE_CHECKING, cast
 
 from homeassistant.const import CONF_SCAN_INTERVAL, Platform
 from homeassistant.helpers import config_validation as cv
-from homeassistant.loader import async_get_loaded_integration
 
 from .api import MideaDishwasherApiClient
 from .const import DEFAULT_SCAN_INTERVAL_SECONDS, DOMAIN
-from .coordinator import MideaDishwasherDataUpdateCoordinator
-from .data import MideaDishwasherData
+from .coordinators import (
+    MideaDishwasherStatusCoordinator,
+    async_forget_refused_handshakes,
+)
+from .issues import async_delete_unreachable_device_issue
+from .models import MideaDishwasherData
 from .services import async_register_services
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.typing import ConfigType
 
-    from .data import MideaDishwasherConfigData, MideaDishwasherConfigEntry
+    from .models import (
+        MideaDishwasherConfigData,
+        MideaDishwasherConfigEntry,
+        MideaDishwasherOptionsData,
+    )
 
-PLATFORMS: list[Platform] = [
+PLATFORMS: tuple[Platform, ...] = (
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
     Platform.NUMBER,
     Platform.SENSOR,
     Platform.SWITCH,
-]
+)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(
     hass: HomeAssistant,
-    config: ConfigType,  # noqa: ARG001
+    config: ConfigType,  # noqa: ARG001 -- part of the signature Home Assistant calls
 ) -> bool:
-    """Register the integration-level actions, config entry or not."""
+    """Register the integration-level actions."""
     async_register_services(hass)
     return True
 
@@ -45,34 +51,32 @@ async def async_setup_entry(
     hass: HomeAssistant,
     entry: MideaDishwasherConfigEntry,
 ) -> bool:
-    """Set up Midea Dishwasher from a config entry."""
+    """Set up a dishwasher from a config entry."""
     config = cast("MideaDishwasherConfigData", entry.data)
-    scan_interval_seconds: int = int(
-        entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL_SECONDS),
-    )
-    coordinator = MideaDishwasherDataUpdateCoordinator(
+    options = cast("MideaDishwasherOptionsData", entry.options)
+    client = MideaDishwasherApiClient(
         hass=hass,
-        scan_interval=timedelta(seconds=scan_interval_seconds),
+        host=config["host"],
+        port=config["port"],
+        device_id=config["device_id"],
+        token=bytes.fromhex(config["token"]),
+        key=bytes.fromhex(config["key"]),
+    )
+    # Only for a setup that fails, which is never unloaded.
+    entry.async_on_unload(client.async_close)
+    coordinator = MideaDishwasherStatusCoordinator(
+        hass=hass,
         config_entry=entry,
-    )
-    entry.runtime_data = MideaDishwasherData(
-        client=MideaDishwasherApiClient(
-            hass=hass,
-            host=str(config["host"]),
-            port=int(config["port"]),
-            device_id=int(config["device_id"]),
-            token=bytes.fromhex(config["token"]),
-            key=bytes.fromhex(config["key"]),
+        client=client,
+        scan_interval=timedelta(
+            seconds=options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL_SECONDS),
         ),
-        integration=async_get_loaded_integration(hass, entry.domain),
-        coordinator=coordinator,
     )
-
     await coordinator.async_config_entry_first_refresh()
+    entry.runtime_data = MideaDishwasherData(client=client, coordinator=coordinator)
+    entry.async_on_unload(partial(async_delete_unreachable_device_issue, hass, entry))
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(entry.add_update_listener(async_reload_entry))
-
     return True
 
 
@@ -80,13 +84,22 @@ async def async_unload_entry(
     hass: HomeAssistant,
     entry: MideaDishwasherConfigEntry,
 ) -> bool:
-    """Handle removal of an entry."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    """
+    Unload a config entry once the dishwasher has no connection of it left.
+
+    Home Assistant awaits this without a limit, unlike what ``async_on_unload``
+    returns, so a reload never opens a second connection.
+    """
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
+    await entry.runtime_data.client.async_close()
+    return True
 
 
-async def async_reload_entry(
+async def async_remove_entry(
     hass: HomeAssistant,
     entry: MideaDishwasherConfigEntry,
 ) -> None:
-    """Reload config entry."""
-    await hass.config_entries.async_reload(entry.entry_id)
+    """Forget what outlives an entry that was never loaded or failed to unload."""
+    async_delete_unreachable_device_issue(hass, entry)
+    async_forget_refused_handshakes(hass, entry.entry_id)

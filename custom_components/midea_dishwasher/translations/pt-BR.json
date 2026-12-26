@@ -10,17 +10,31 @@
                     "device_id": "ID do dispositivo",
                     "token": "Token (hex)",
                     "key": "Chave (hex)"
+                },
+                "data_description": {
+                    "host": "O endereço da lava-louças na sua rede. Reserve um endereço fixo no roteador.",
+                    "port": "A porta local da lava-louças. É quase sempre 6444.",
+                    "device_id": "O número que identifica a lava-louças na nuvem da Midea.",
+                    "token": "O token que a nuvem da Midea emitiu para esta lava-louças, com 128 caracteres hexadecimais.",
+                    "key": "A chave que acompanha o token, com 64 caracteres hexadecimais."
                 }
             },
             "reauth_confirm": {
                 "title": "Re-autenticar lava-louças",
-                "description": "Suas credenciais não são mais válidas. Informe os valores atualizados.",
+                "description": "A lava-louças recusou o token e a chave várias vezes seguidas. Informe os atuais. Se ela só estava ocupada, este pedido some quando voltar a responder.",
                 "data": {
                     "host": "Endereço IP",
                     "port": "Porta",
                     "device_id": "ID do dispositivo",
                     "token": "Token (hex)",
                     "key": "Chave (hex)"
+                },
+                "data_description": {
+                    "host": "O endereço da lava-louças na sua rede. Reserve um endereço fixo no roteador.",
+                    "port": "A porta local da lava-louças. É quase sempre 6444.",
+                    "device_id": "O número que identifica a lava-louças na nuvem da Midea.",
+                    "token": "O token que a nuvem da Midea emitiu para esta lava-louças, com 128 caracteres hexadecimais.",
+                    "key": "A chave que acompanha o token, com 64 caracteres hexadecimais."
                 }
             },
             "reconfigure": {
@@ -32,11 +46,18 @@
                     "device_id": "ID do dispositivo",
                     "token": "Token (hex)",
                     "key": "Chave (hex)"
+                },
+                "data_description": {
+                    "host": "O endereço da lava-louças na sua rede. Reserve um endereço fixo no roteador.",
+                    "port": "A porta local da lava-louças. É quase sempre 6444.",
+                    "device_id": "O número que identifica a lava-louças na nuvem da Midea.",
+                    "token": "O token que a nuvem da Midea emitiu para esta lava-louças, com 128 caracteres hexadecimais.",
+                    "key": "A chave que acompanha o token, com 64 caracteres hexadecimais."
                 }
             }
         },
         "error": {
-            "auth": "A lava-louças rejeitou o token/chave.",
+            "auth": "A lava-louças recusou o token e a chave. Se estiverem corretos, ela pode estar ocupada: tente de novo.",
             "connection": "Não foi possível alcançar a lava-louças na rede.",
             "invalid_credentials": "Token deve ter 128 caracteres hex e chave 64 caracteres hex.",
             "unknown": "Ocorreu um erro desconhecido."
@@ -52,9 +73,12 @@
         "step": {
             "init": {
                 "title": "Opções",
-                "description": "Ajuste polling e outros comportamentos desta entrada.",
+                "description": "Escolha a frequência de leitura da lava-louças.",
                 "data": {
                     "scan_interval": "Intervalo de polling (segundos)"
+                },
+                "data_description": {
+                    "scan_interval": "De quanto em quanto tempo o Home Assistant lê a lava-louças, a partir de 10 segundos."
                 }
             }
         }
@@ -62,14 +86,7 @@
     "issues": {
         "unreachable_device": {
             "title": "Lava-louças inacessível",
-            "fix_flow": {
-                "step": {
-                    "confirm": {
-                        "title": "Verifique sua lava-louças",
-                        "description": "Não foi possível alcançar a lava-louças na rede LAN. Confirme que ela está ligada, na mesma rede e que o IP não mudou."
-                    }
-                }
-            }
+            "description": "**{name}** não responde na rede. Confirme que a lava-louças está ligada e conectada à mesma rede. Se o endereço IP mudou, abra a integração e selecione **Reconfigurar**. Este aviso some quando a lava-louças responder."
         }
     },
     "exceptions": {
@@ -81,6 +98,9 @@
         },
         "entry_not_loaded": {
             "message": "A entrada {entry_id} do Midea Dishwasher não está carregada."
+        },
+        "update_failed": {
+            "message": "Falha ao ler a lava-louças: {error}"
         }
     },
     "device": {

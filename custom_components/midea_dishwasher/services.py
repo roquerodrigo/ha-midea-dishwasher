@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
 
-import voluptuous as vol
+import probatio
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
@@ -24,11 +24,11 @@ ATTR_CONFIG_ENTRY_ID: str = "config_entry_id"
 ATTR_MODE: str = "mode"
 ATTR_EXTRA_DRYING: str = "extra_drying"
 
-_START_CYCLE_SCHEMA: vol.Schema = vol.Schema(
+_START_CYCLE_SCHEMA: probatio.Schema = probatio.Schema(
     {
-        vol.Required(ATTR_CONFIG_ENTRY_ID): cv.string,
-        vol.Required(ATTR_MODE): vol.In(MODE_LABELS),
-        vol.Optional(ATTR_EXTRA_DRYING, default=False): cv.boolean,
+        probatio.Required(ATTR_CONFIG_ENTRY_ID): cv.string,
+        probatio.Required(ATTR_MODE): probatio.In(MODE_LABELS),
+        probatio.Optional(ATTR_EXTRA_DRYING, default=False): cv.boolean,
     },
 )
 

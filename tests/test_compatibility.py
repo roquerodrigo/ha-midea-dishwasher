@@ -11,7 +11,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.service import async_get_all_descriptions
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.midea_dishwasher.const import DOMAIN
 
@@ -223,7 +223,7 @@ def device():
 
 
 @pytest.fixture
-async def entry(hass, enable_custom_integrations, device):
+async def entry(hass, device):
     entry = MockConfigEntry(
         domain=DOMAIN,
         entry_id=ENTRY_ID,

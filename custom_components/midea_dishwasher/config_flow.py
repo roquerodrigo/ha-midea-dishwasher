@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
 
-import voluptuous as vol
+import probatio
 from homeassistant import config_entries
 from homeassistant.const import CONF_DEVICE_ID, CONF_HOST, CONF_PORT, CONF_TOKEN
 from homeassistant.core import callback
@@ -34,18 +34,18 @@ if TYPE_CHECKING:
 
 def _credentials_schema(
     defaults: Mapping[str, str | int] | None = None,
-) -> vol.Schema:
+) -> probatio.Schema:
     """Build the LAN credentials schema, optionally pre-filled."""
     source: Mapping[str, str | int] = defaults or {}
-    return vol.Schema(
+    return probatio.Schema(
         {
-            vol.Required(
+            probatio.Required(
                 CONF_HOST,
-                default=source.get("host", vol.UNDEFINED),
+                default=source.get("host", probatio.UNDEFINED),
             ): selector.TextSelector(
                 selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT),
             ),
-            vol.Required(
+            probatio.Required(
                 CONF_PORT,
                 default=source.get("port", DEFAULT_PORT),
             ): selector.NumberSelector(
@@ -56,9 +56,9 @@ def _credentials_schema(
                     mode=selector.NumberSelectorMode.BOX,
                 ),
             ),
-            vol.Required(
+            probatio.Required(
                 CONF_DEVICE_ID,
-                default=source.get("device_id", vol.UNDEFINED),
+                default=source.get("device_id", probatio.UNDEFINED),
             ): selector.NumberSelector(
                 selector.NumberSelectorConfig(
                     min=1,
@@ -66,15 +66,15 @@ def _credentials_schema(
                     mode=selector.NumberSelectorMode.BOX,
                 ),
             ),
-            vol.Required(
+            probatio.Required(
                 CONF_TOKEN,
-                default=source.get("token", vol.UNDEFINED),
+                default=source.get("token", probatio.UNDEFINED),
             ): selector.TextSelector(
                 selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD),
             ),
-            vol.Required(
+            probatio.Required(
                 CONF_KEY,
-                default=source.get("key", vol.UNDEFINED),
+                default=source.get("key", probatio.UNDEFINED),
             ): selector.TextSelector(
                 selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD),
             ),

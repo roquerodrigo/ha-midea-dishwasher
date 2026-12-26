@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, patch
 
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.midea_dishwasher.const import DOMAIN
 from custom_components.midea_dishwasher.exceptions import (
@@ -65,13 +65,13 @@ async def _start_user_flow(hass):
     )
 
 
-async def test_step_user_shows_form(hass, enable_custom_integrations):
+async def test_step_user_shows_form(hass):
     result = await _start_user_flow(hass)
     assert result["type"] == FlowResultType.FORM
     assert result["step_id"] == "user"
 
 
-async def test_step_user_success_creates_entry(hass, enable_custom_integrations):
+async def test_step_user_success_creates_entry(hass):
     with _patch_client() as mock:
         mock.return_value.async_get_status = AsyncMock(return_value={})
         result = await _start_user_flow(hass)
@@ -83,7 +83,7 @@ async def test_step_user_success_creates_entry(hass, enable_custom_integrations)
     assert result["data"]["device_id"] == USER_INPUT["device_id"]
 
 
-async def test_step_user_success_sets_unique_id(hass, enable_custom_integrations):
+async def test_step_user_success_sets_unique_id(hass):
     with _patch_client() as mock:
         mock.return_value.async_get_status = AsyncMock(return_value={})
         flow = await _start_user_flow(hass)
@@ -94,7 +94,7 @@ async def test_step_user_success_sets_unique_id(hass, enable_custom_integrations
     assert entry.unique_id == str(USER_INPUT["device_id"])
 
 
-async def test_step_user_duplicate_aborts(hass, enable_custom_integrations):
+async def test_step_user_duplicate_aborts(hass):
     with _patch_client() as mock:
         mock.return_value.async_get_status = AsyncMock(return_value={})
         flow1 = await _start_user_flow(hass)
@@ -109,7 +109,7 @@ async def test_step_user_duplicate_aborts(hass, enable_custom_integrations):
     assert result["reason"] == "already_configured"
 
 
-async def test_step_user_auth_error_shows_auth(hass, enable_custom_integrations):
+async def test_step_user_auth_error_shows_auth(hass):
     with _patch_client() as mock:
         mock.return_value.async_get_status = AsyncMock(
             side_effect=MideaDishwasherApiClientAuthenticationError("bad")
@@ -122,9 +122,7 @@ async def test_step_user_auth_error_shows_auth(hass, enable_custom_integrations)
     assert result["errors"]["base"] == "auth"
 
 
-async def test_step_user_communication_error_shows_connection(
-    hass, enable_custom_integrations
-):
+async def test_step_user_communication_error_shows_connection(hass):
     with _patch_client() as mock:
         mock.return_value.async_get_status = AsyncMock(
             side_effect=MideaDishwasherApiClientCommunicationError("down")
@@ -137,7 +135,7 @@ async def test_step_user_communication_error_shows_connection(
     assert result["errors"]["base"] == "connection"
 
 
-async def test_step_user_generic_error_shows_unknown(hass, enable_custom_integrations):
+async def test_step_user_generic_error_shows_unknown(hass):
     with _patch_client() as mock:
         mock.return_value.async_get_status = AsyncMock(
             side_effect=MideaDishwasherApiClientError("oops")
@@ -150,9 +148,7 @@ async def test_step_user_generic_error_shows_unknown(hass, enable_custom_integra
     assert result["errors"]["base"] == "unknown"
 
 
-async def test_step_user_invalid_hex_shows_invalid_credentials(
-    hass, enable_custom_integrations
-):
+async def test_step_user_invalid_hex_shows_invalid_credentials(hass):
     flow = await _start_user_flow(hass)
     result = await hass.config_entries.flow.async_configure(
         flow["flow_id"],
@@ -162,9 +158,7 @@ async def test_step_user_invalid_hex_shows_invalid_credentials(
     assert result["errors"]["base"] == "invalid_credentials"
 
 
-async def test_step_user_short_token_shows_invalid_credentials(
-    hass, enable_custom_integrations
-):
+async def test_step_user_short_token_shows_invalid_credentials(hass):
     flow = await _start_user_flow(hass)
     result = await hass.config_entries.flow.async_configure(
         flow["flow_id"],
@@ -187,14 +181,14 @@ def _existing_entry(hass) -> MockConfigEntry:
     return entry
 
 
-async def test_reauth_shows_confirm_form(hass, enable_custom_integrations):
+async def test_reauth_shows_confirm_form(hass):
     entry = _existing_entry(hass)
     result = await entry.start_reauth_flow(hass)
     assert result["type"] == FlowResultType.FORM
     assert result["step_id"] == "reauth_confirm"
 
 
-async def test_reauth_success_updates_entry(hass, enable_custom_integrations):
+async def test_reauth_success_updates_entry(hass):
     entry = _existing_entry(hass)
     with _patch_client() as mock:
         mock.return_value.async_get_status = AsyncMock(return_value=SAMPLE_STATUS)
@@ -208,7 +202,7 @@ async def test_reauth_success_updates_entry(hass, enable_custom_integrations):
     assert entry.data["host"] == "192.168.5.101"
 
 
-async def test_reauth_auth_error_shows_auth(hass, enable_custom_integrations):
+async def test_reauth_auth_error_shows_auth(hass):
     entry = _existing_entry(hass)
     with _patch_client() as mock:
         mock.return_value.async_get_status = AsyncMock(
@@ -225,14 +219,14 @@ async def test_reauth_auth_error_shows_auth(hass, enable_custom_integrations):
 # --- Reconfigure -----------------------------------------------------------
 
 
-async def test_reconfigure_shows_form(hass, enable_custom_integrations):
+async def test_reconfigure_shows_form(hass):
     entry = _existing_entry(hass)
     result = await entry.start_reconfigure_flow(hass)
     assert result["type"] == FlowResultType.FORM
     assert result["step_id"] == "reconfigure"
 
 
-async def test_reconfigure_success_updates_entry(hass, enable_custom_integrations):
+async def test_reconfigure_success_updates_entry(hass):
     entry = _existing_entry(hass)
     with _patch_client() as mock:
         mock.return_value.async_get_status = AsyncMock(return_value=SAMPLE_STATUS)
@@ -246,9 +240,7 @@ async def test_reconfigure_success_updates_entry(hass, enable_custom_integration
     assert entry.data["host"] == "192.168.5.101"
 
 
-async def test_reconfigure_communication_error_shows_connection(
-    hass, enable_custom_integrations
-):
+async def test_reconfigure_communication_error_shows_connection(hass):
     entry = _existing_entry(hass)
     with _patch_client() as mock:
         mock.return_value.async_get_status = AsyncMock(
@@ -262,9 +254,7 @@ async def test_reconfigure_communication_error_shows_connection(
     assert result["errors"]["base"] == "connection"
 
 
-async def test_reconfigure_generic_error_shows_unknown(
-    hass, enable_custom_integrations
-):
+async def test_reconfigure_generic_error_shows_unknown(hass):
     entry = _existing_entry(hass)
     with _patch_client() as mock:
         mock.return_value.async_get_status = AsyncMock(
@@ -278,9 +268,7 @@ async def test_reconfigure_generic_error_shows_unknown(
     assert result["errors"]["base"] == "unknown"
 
 
-async def test_reauth_with_a_different_device_id_aborts(
-    hass, enable_custom_integrations
-):
+async def test_reauth_with_a_different_device_id_aborts(hass):
     entry = _existing_entry(hass)
     with _patch_client() as mock:
         mock.return_value.async_get_status = AsyncMock(return_value=SAMPLE_STATUS)
@@ -294,9 +282,7 @@ async def test_reauth_with_a_different_device_id_aborts(
     assert entry.data["device_id"] == USER_INPUT["device_id"]
 
 
-async def test_reconfigure_with_a_different_device_id_aborts(
-    hass, enable_custom_integrations
-):
+async def test_reconfigure_with_a_different_device_id_aborts(hass):
     entry = _existing_entry(hass)
     with _patch_client() as mock:
         mock.return_value.async_get_status = AsyncMock(return_value=SAMPLE_STATUS)

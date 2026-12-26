@@ -238,11 +238,9 @@ async def test_cycle_progress_sensor_follows_coordinator(
     assert hass.states.get("sensor.dishwasher_cycle_progress").state == "50"
 
 
-async def test_cycle_progress_sensor_restores_cycle_total(
-    hass, mock_api_client, enable_custom_integrations
-):
+async def test_cycle_progress_sensor_restores_cycle_total(hass, mock_api_client):
     from homeassistant.core import State
-    from pytest_homeassistant_custom_component.common import (
+    from pytest_homeassistant.common import (
         MockConfigEntry,
         mock_restore_cache,
     )

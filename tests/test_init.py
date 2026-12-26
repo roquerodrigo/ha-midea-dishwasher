@@ -81,13 +81,11 @@ async def test_scan_interval_defaults_to_const(hass, setup_integration):
     )
 
 
-async def test_scan_interval_picks_up_options(
-    hass, enable_custom_integrations, mock_api_client
-):
+async def test_scan_interval_picks_up_options(hass, mock_api_client):
     from datetime import timedelta
 
     from homeassistant.const import CONF_SCAN_INTERVAL
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     from custom_components.midea_dishwasher.const import DOMAIN
 

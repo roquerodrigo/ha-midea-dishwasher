@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from voluptuous import Invalid
+from probatio import Invalid
 
 from custom_components.midea_dishwasher.const import DOMAIN
 from custom_components.midea_dishwasher.exceptions import (
@@ -11,9 +11,7 @@ from custom_components.midea_dishwasher.exceptions import (
 from custom_components.midea_dishwasher.services import SERVICE_START_CYCLE
 
 
-async def test_service_is_registered_without_a_config_entry(
-    hass, enable_custom_integrations
-):
+async def test_service_is_registered_without_a_config_entry(hass):
     from homeassistant.setup import async_setup_component
 
     assert await async_setup_component(hass, DOMAIN, {})

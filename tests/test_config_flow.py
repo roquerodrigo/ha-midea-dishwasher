@@ -7,12 +7,13 @@ from custom_components.midea_dishwasher.const import DOMAIN
 from .conftest import USER_INPUT
 from .dishwasher import REJECTED_HANDSHAKE
 
+NEW_INPUT = {**USER_INPUT, "host": "192.168.5.101"}
 OTHER_DISHWASHER = {**USER_INPUT, "device_id": 999}
 UPDATES = pytest.mark.parametrize(
-    ("start", "step", "reason"),
+    ("start", "reason"),
     [
-        ("start_reauth_flow", "reauth_confirm", "reauth_successful"),
-        ("start_reconfigure_flow", "reconfigure", "reconfigure_successful"),
+        ("start_reauth_flow", "reauth_successful"),
+        ("start_reconfigure_flow", "reconfigure_successful"),
     ],
 )
 ERRORS = pytest.mark.parametrize(
@@ -96,8 +97,36 @@ async def test_user_aborts_on_a_configured_dishwasher(hass, config_entry):
 
 
 @UPDATES
-async def test_another_dishwasher_is_refused(hass, loaded_entry, start, step, reason):
+async def test_new_data_reloads_a_loaded_entry_once(
+    hass, loaded_entry, dishwasher, start, reason
+):
+    flow = await getattr(loaded_entry, start)(hass)
+    dishwasher.connections.clear()
+    result = await _submit(hass, flow, NEW_INPUT)
+    assert result["reason"] == reason
+    assert loaded_entry.data == NEW_INPUT
+    assert loaded_entry.state is ConfigEntryState.LOADED
+    validation, *setups = dishwasher.connections
+    assert validation is not None
+    assert len(setups) == 1
+
+
+@UPDATES
+async def test_another_dishwasher_is_refused(hass, loaded_entry, start, reason):
     flow = await getattr(loaded_entry, start)(hass)
     result = await _submit(hass, flow, OTHER_DISHWASHER)
     assert result["reason"] == "wrong_device"
     assert loaded_entry.data == USER_INPUT
+
+
+@ERRORS
+async def test_reauth_recovers_from_an_error(
+    hass, loaded_entry, dishwasher, failure, error
+):
+    flow = await loaded_entry.start_reauth_flow(hass)
+    _fail(dishwasher, failure)
+    result = await _submit(hass, flow, NEW_INPUT)
+    assert result["errors"] == {"base": error}
+    _fail(dishwasher, dict.fromkeys(failure))
+    result = await _submit(hass, flow, NEW_INPUT)
+    assert result["reason"] == "reauth_successful"

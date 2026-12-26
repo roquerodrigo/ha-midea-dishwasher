@@ -38,6 +38,7 @@ def dishwasher() -> Generator[FakeDishwasher]:
     with FakeDishwasher().on_the_network() as dishwasher:
         yield dishwasher
         dishwasher.may_answer.set()
+        dishwasher.may_shake_hands.set()
 
 
 @pytest.fixture

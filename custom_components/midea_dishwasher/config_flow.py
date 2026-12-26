@@ -1,8 +1,9 @@
 """Config flow for midea_dishwasher."""
 
+from contextlib import nullcontext
 from typing import TYPE_CHECKING, cast
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntryState, ConfigFlow, ConfigFlowResult
 from homeassistant.core import callback
 
 from .api import (
@@ -94,7 +95,11 @@ class MideaDishwasherFlowHandler(ConfigFlow, domain=DOMAIN):
         config = cast("MideaDishwasherConfigData", entry.data)
         if user_input is not None:
             config = _normalize(user_input)
-            errors = await self._async_validate(config)
+            is_loaded = entry.state is ConfigEntryState.LOADED
+            async with (
+                entry.runtime_data.client.async_paused() if is_loaded else nullcontext()
+            ):
+                errors = await self._async_validate(config)
             if not errors:
                 await self.async_set_unique_id(str(config["device_id"]))
                 self._abort_if_unique_id_mismatch(reason="wrong_device")

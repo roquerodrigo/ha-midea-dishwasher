@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.data_entry_flow import FlowResultType
@@ -132,3 +134,20 @@ async def test_reauth_recovers_from_an_error(
     _fail(dishwasher, dict.fromkeys(failure))
     result = await _submit(hass, flow, NEW_INPUT)
     assert result["reason"] == "reauth_successful"
+
+
+async def test_the_form_waits_for_the_poll_in_flight(hass, loaded_entry, dishwasher):
+    flow = await loaded_entry.start_reconfigure_flow(hass)
+    dishwasher.was_asked.clear()
+    dishwasher.may_answer.clear()
+    poll = hass.async_create_task(loaded_entry.runtime_data.coordinator.async_refresh())
+    assert await hass.async_add_executor_job(dishwasher.was_asked.wait, 5)
+    submission = hass.async_create_task(
+        hass.config_entries.flow.async_configure(flow["flow_id"], NEW_INPUT)
+    )
+    await asyncio.wait({submission}, timeout=0.2)
+    dishwasher.may_answer.set()
+    await poll
+    assert (await submission)["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    assert dishwasher.most_open_connections == 1

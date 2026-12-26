@@ -1,5 +1,32 @@
 # Changelog
 
+## [2.0.0](https://github.com/roquerodrigo/ha-midea-dishwasher/compare/v1.3.2...v2.0.0) (2026-12-26)
+
+This release requires Home Assistant 2026.12.3 or newer and makes communication with the dishwasher more reliable.
+
+### Breaking changes
+
+- Home Assistant 2026.12.3 or newer is now required, so update it before installing this version; the integration does not need to be set up again. ([#116](https://github.com/roquerodrigo/ha-midea-dishwasher/pull/116))
+
+### Improvements
+
+- Every field in the setup, reauthentication, reconfiguration and options forms now has a description. ([#116](https://github.com/roquerodrigo/ha-midea-dishwasher/pull/116))
+- Debug logging enabled from the interface now includes the dishwasher communication library. ([#116](https://github.com/roquerodrigo/ha-midea-dishwasher/pull/116))
+- The start cycle action now has an icon. ([#116](https://github.com/roquerodrigo/ha-midea-dishwasher/pull/116))
+- Errors from failed status readings are now translated. ([#116](https://github.com/roquerodrigo/ha-midea-dishwasher/pull/116))
+
+### Bug fixes
+
+- Dropped connections and damaged answers no longer stop polling or prompt for a new token and key. ([#116](https://github.com/roquerodrigo/ha-midea-dishwasher/pull/116))
+- New credentials are requested only after three refused connections in a row, and the request closes if the current ones work again. ([#116](https://github.com/roquerodrigo/ha-midea-dishwasher/pull/116))
+- Status readings, commands and reconfiguration no longer collide on the single connection the dishwasher accepts. ([#116](https://github.com/roquerodrigo/ha-midea-dishwasher/pull/116))
+- A command cancelled before being sent is no longer sent later. ([#116](https://github.com/roquerodrigo/ha-midea-dishwasher/pull/116))
+- The status is now read again after a failed or cancelled command, which may still have reached the dishwasher. ([#116](https://github.com/roquerodrigo/ha-midea-dishwasher/pull/116))
+- Values missing from the dishwasher's answer are no longer shown as real states, such as an open door or no alert. ([#116](https://github.com/roquerodrigo/ha-midea-dishwasher/pull/116))
+- Unreachable notices are now kept per dishwasher, disappear when its entry is removed, and no longer offer an ineffective Fix button. ([#116](https://github.com/roquerodrigo/ha-midea-dishwasher/pull/116))
+- Changing options, credentials or the address now reloads the integration only once. ([#116](https://github.com/roquerodrigo/ha-midea-dishwasher/pull/116))
+- Diagnostics no longer include the dishwasher's address and can now be downloaded when setup has failed. ([#116](https://github.com/roquerodrigo/ha-midea-dishwasher/pull/116))
+
 ## [1.3.2](https://github.com/roquerodrigo/ha-midea-dishwasher/compare/v1.3.1...v1.3.2) (2026-12-07)
 
 ### Improvements

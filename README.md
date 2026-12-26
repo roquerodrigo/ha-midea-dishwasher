@@ -26,11 +26,17 @@ library.
   from an automation, with or without extra drying.
 - Cancel a running cycle, turn the dishwasher on or off and set the rinse aid
   level.
-- Get a repair notice in Home Assistant when the dishwasher stops answering.
+- Get a notice in Home Assistant when the dishwasher stops answering.
+
+## Supported devices
+
+Midea dishwashers with Wi-Fi that use version 3 of Midea's local protocol, the
+one with a token and a key. There is no list of tested models yet. If yours does
+not work, open an [issue](https://github.com/roquerodrigo/ha-midea-dishwasher/issues).
 
 ## Requirements
 
-- Home Assistant 2026.8.0 or newer.
+- Home Assistant 2026.12.3 or newer.
 - A Midea dishwasher with Wi-Fi, added to your Midea app account and connected
   to a network that Home Assistant can reach.
 - The dishwasher's IP address, device ID, token and key. See Getting the token
@@ -46,10 +52,6 @@ library.
    corner, enter `roquerodrigo/ha-midea-dishwasher` and select **Add**.
 2. Select **Install**.
 3. Restart Home Assistant.
-
-The Marketplace comes with Home Assistant 2026.11 and later. On older
-versions, add this repository to HACS as a custom repository of type
-**Integration** and install it from there.
 
 ### Manual
 
@@ -78,9 +80,14 @@ address in your router, otherwise it can stop answering after a router
 restart.
 
 To change any of these later, open the integration and select
-**Reconfigure**. If the dishwasher stops accepting the token and key, Home
-Assistant asks you for new ones. In both cases the device ID must stay the
-same: you cannot point an existing entry at another dishwasher.
+**Reconfigure**. If the dishwasher refuses the token and key three times in a
+row, Home Assistant asks you for new ones under **Settings → Devices &
+services**. In both cases the device ID must stay the same: you cannot point an
+existing entry at another dishwasher.
+
+A dishwasher that is busy or starting can refuse them too, so Home Assistant
+keeps trying with the ones it has. If they work again, the request goes away and
+you have nothing to do.
 
 ### Getting the token and key
 
@@ -98,6 +105,16 @@ midea-beautiful-air-cli discover --account YOUR_EMAIL --password YOUR_PASSWORD -
 ```
 
 Copy the device ID shown next to the token and key as well.
+
+### Removing the integration
+
+1. Go to **Settings → Devices & services** and open **Midea Dishwasher**.
+2. Open the menu of the dishwasher and select **Delete**.
+3. Remove the integration from the Marketplace, or delete the
+   `config/custom_components/midea_dishwasher/` folder, and restart Home
+   Assistant.
+
+Nothing changes on the dishwasher or in the Midea app.
 
 ## Options
 
@@ -144,6 +161,9 @@ time remaining seen since the cycle started as the length of the cycle, and
 keeps it across Home Assistant restarts. The entity also shows that length in
 its `cycle_total_minutes` attribute.
 
+An entity is unknown when the dishwasher left its value out, and all of them are
+unavailable while the dishwasher does not answer.
+
 ## Actions
 
 ### Start cycle (`midea_dishwasher.start_cycle`)
@@ -181,8 +201,54 @@ data:
   extra_drying: true
 ```
 
-If the dishwasher does not accept the command, the action fails with an error
-that you can see in the automation trace.
+If the command fails, so does the action, with an error that you can see in the
+automation trace. The command may still have reached the dishwasher, so check
+its status before you repeat it.
+
+### Example automations
+
+Get a message when the dishwasher finishes. The status goes from Running to
+another one, and the condition leaves out a cycle that ended in an error:
+
+```yaml
+alias: Tell me when the dishwasher is done
+triggers:
+  - trigger: state
+    entity_id: sensor.dishwasher_status
+    from: work
+conditions:
+  - condition: state
+    entity_id: sensor.dishwasher_status
+    state:
+      - idle
+      - power_off
+actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.my_phone
+    data:
+      message: The dishwasher is done.
+```
+
+Run the ECO program at night, only with the door closed:
+
+```yaml
+alias: Run the dishwasher at night
+triggers:
+  - trigger: time
+    at: "23:00:00"
+conditions:
+  - condition: state
+    entity_id: binary_sensor.dishwasher_door
+    state: "off"
+  - condition: state
+    entity_id: sensor.dishwasher_status
+    state: idle
+actions:
+  - action: button.press
+    target:
+      entity_id: button.dishwasher_start_eco_cycle
+```
 
 ## How it works
 
@@ -191,8 +257,11 @@ interval, 30 seconds by default. The token and key come from Midea's cloud
 once, during setup. After that, everything stays on your local network.
 
 After a button, the switch, the rinse aid level or the action sends a command,
-Home Assistant reads the dishwasher again so the entities catch up. The
-dishwasher can take a few seconds to show the change.
+Home Assistant reads the dishwasher again so the entities catch up, even when
+the command failed. The dishwasher can take a few seconds to show the change.
+
+The dishwasher accepts one connection at a time, so readings and commands take
+turns. A command can wait a few seconds for a reading to end.
 
 If three updates in a row fail to reach the dishwasher, a **Dishwasher is
 unreachable** notice appears under **Settings → System → Repairs**. It goes
@@ -204,10 +273,16 @@ away on its own as soon as the dishwasher answers again.
 the key is incomplete or contains characters other than 0 to 9 and a to f.
 Copy them again from the tool you used.
 
-**Setup says the dishwasher rejected the token/key.** The token and key do not
-belong to this dishwasher, or they are no longer valid. Read them again from
-your Midea account. Check that the device ID matches the dishwasher at that IP
-address.
+**Setup says the dishwasher refused the token and key.** They do not belong to
+this dishwasher, or they are no longer valid. Read them again from your Midea
+account. Check that the device ID matches the dishwasher at that IP address. If
+they are right, the dishwasher may be busy with another connection, so try
+again.
+
+**Home Assistant asks for the token and key again.** The dishwasher refused them
+three times in a row. If they did not change, wait a few minutes: the request
+goes away when the dishwasher accepts them again. Otherwise read them again from
+your Midea account and enter them.
 
 **Setup says it is unable to reach the dishwasher.** Check that the dishwasher
 is on, connected to Wi-Fi, and that the IP address and port are right.
@@ -223,14 +298,15 @@ a new entry instead.
 **Something else is wrong.** Enable debug logging from the integration's menu,
 reproduce the problem, then download the diagnostics and attach both to an
 [issue](https://github.com/roquerodrigo/ha-midea-dishwasher/issues). The
-token, the key and the device ID are removed from the diagnostics file.
+diagnostics file leaves out the IP address, the token, the key and the device
+ID. The debug log can show the IP address.
 
 ## Known limitations
 
 - Home Assistant cannot get the token and key from Midea's cloud. You read
   them once with another tool.
-- The dishwasher serves one connection at a time. A command can fail if the
-  dishwasher is busy answering another request. Try it again.
+- The dishwasher accepts one connection at a time. A reading or a command can
+  fail while something else on your network is connected to it.
 - Cycle progress is an estimate. If Home Assistant first sees a cycle when it
   is already under way, the percentage counts from that moment.
 

@@ -15,7 +15,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.midea_dishwasher.const import DOMAIN
 
-from .dishwasher import DEVICE_ID, HOST, KEY, PORT, TOKEN, FakeDishwasher
+from .dishwasher import DEVICE_ID, HOST, KEY, PORT, TOKEN
 
 ENTRY_ID = "01JMIDEADISHWASHER00000001"
 ENTRY_DATA = {
@@ -217,13 +217,7 @@ COMMANDS = [
 
 
 @pytest.fixture
-def device():
-    with FakeDishwasher().on_the_network() as dishwasher:
-        yield dishwasher
-
-
-@pytest.fixture
-async def entry(hass, device):
+async def entry(hass):
     entry = MockConfigEntry(
         domain=DOMAIN,
         entry_id=ENTRY_ID,
@@ -271,15 +265,15 @@ async def test_states_and_attributes(hass, entry, entity_id):
 
 
 @pytest.mark.parametrize(("call", "command"), COMMANDS)
-async def test_what_each_entity_sends(hass, entry, device, call, command):
+async def test_what_each_entity_sends(hass, entry, dishwasher, call, command):
     action, entity_id, data = call
     await hass.services.async_call(
         *action.split("."), {"entity_id": entity_id, **data}, blocking=True
     )
-    assert device.commands == [bytes.fromhex(command).ljust(38, b"\x00")]
+    assert dishwasher.commands == [bytes.fromhex(command).ljust(38, b"\x00")]
 
 
-async def test_the_action_and_its_fields(hass, entry, device):
+async def test_the_action_and_its_fields(hass, entry, dishwasher):
     descriptions = await async_get_all_descriptions(hass)
     [(name, description)] = descriptions["midea_dishwasher"].items()
     assert name == "start_cycle"
@@ -296,4 +290,4 @@ async def test_the_action_and_its_fields(hass, entry, device):
         {"config_entry_id": ENTRY_ID, "mode": "rapid", "extra_drying": True},
         blocking=True,
     )
-    assert device.commands == [bytes.fromhex("08030701").ljust(38, b"\x00")]
+    assert dishwasher.commands == [bytes.fromhex("08030701").ljust(38, b"\x00")]

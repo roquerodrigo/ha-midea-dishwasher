@@ -1,42 +1,43 @@
 """Midea Dishwasher integration for Home Assistant."""
 
-from __future__ import annotations
-
 from datetime import timedelta
 from typing import TYPE_CHECKING, cast
 
 from homeassistant.const import CONF_SCAN_INTERVAL, Platform
 from homeassistant.helpers import config_validation as cv
-from homeassistant.loader import async_get_loaded_integration
 
 from .api import MideaDishwasherApiClient
 from .const import DEFAULT_SCAN_INTERVAL_SECONDS, DOMAIN
-from .coordinator import MideaDishwasherDataUpdateCoordinator
-from .data import MideaDishwasherData
+from .coordinators import MideaDishwasherStatusCoordinator
+from .models import MideaDishwasherData
 from .services import async_register_services
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.typing import ConfigType
 
-    from .data import MideaDishwasherConfigData, MideaDishwasherConfigEntry
+    from .models import (
+        MideaDishwasherConfigData,
+        MideaDishwasherConfigEntry,
+        MideaDishwasherOptionsData,
+    )
 
-PLATFORMS: list[Platform] = [
+PLATFORMS: tuple[Platform, ...] = (
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
     Platform.NUMBER,
     Platform.SENSOR,
     Platform.SWITCH,
-]
+)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(
     hass: HomeAssistant,
-    config: ConfigType,  # noqa: ARG001
+    config: ConfigType,  # noqa: ARG001 -- part of the signature Home Assistant calls
 ) -> bool:
-    """Register the integration-level actions, config entry or not."""
+    """Register the integration-level actions."""
     async_register_services(hass)
     return True
 
@@ -45,34 +46,30 @@ async def async_setup_entry(
     hass: HomeAssistant,
     entry: MideaDishwasherConfigEntry,
 ) -> bool:
-    """Set up Midea Dishwasher from a config entry."""
+    """Set up a dishwasher from a config entry."""
     config = cast("MideaDishwasherConfigData", entry.data)
-    scan_interval_seconds: int = int(
-        entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL_SECONDS),
-    )
-    coordinator = MideaDishwasherDataUpdateCoordinator(
+    options = cast("MideaDishwasherOptionsData", entry.options)
+    client = MideaDishwasherApiClient(
         hass=hass,
-        scan_interval=timedelta(seconds=scan_interval_seconds),
+        host=config["host"],
+        port=config["port"],
+        device_id=config["device_id"],
+        token=bytes.fromhex(config["token"]),
+        key=bytes.fromhex(config["key"]),
+    )
+    coordinator = MideaDishwasherStatusCoordinator(
+        hass=hass,
         config_entry=entry,
-    )
-    entry.runtime_data = MideaDishwasherData(
-        client=MideaDishwasherApiClient(
-            hass=hass,
-            host=str(config["host"]),
-            port=int(config["port"]),
-            device_id=int(config["device_id"]),
-            token=bytes.fromhex(config["token"]),
-            key=bytes.fromhex(config["key"]),
+        client=client,
+        scan_interval=timedelta(
+            seconds=options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL_SECONDS),
         ),
-        integration=async_get_loaded_integration(hass, entry.domain),
-        coordinator=coordinator,
     )
-
     await coordinator.async_config_entry_first_refresh()
+    entry.runtime_data = MideaDishwasherData(client=client, coordinator=coordinator)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
-
     return True
 
 
@@ -80,7 +77,7 @@ async def async_unload_entry(
     hass: HomeAssistant,
     entry: MideaDishwasherConfigEntry,
 ) -> bool:
-    """Handle removal of an entry."""
+    """Unload a config entry."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
@@ -88,5 +85,5 @@ async def async_reload_entry(
     hass: HomeAssistant,
     entry: MideaDishwasherConfigEntry,
 ) -> None:
-    """Reload config entry."""
+    """Reload a config entry."""
     await hass.config_entries.async_reload(entry.entry_id)

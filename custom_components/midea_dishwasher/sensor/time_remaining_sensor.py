@@ -1,36 +1,26 @@
-"""Time-remaining sensor: minutes left in the running cycle."""
-
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
+"""Sensor of the time left in the cycle."""
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.const import UnitOfTime
 
-from ..entity import MideaDishwasherEntity
-
-if TYPE_CHECKING:
-    from ..data import MideaDishwasherStatusData
+from ..entities import MideaDishwasherEntity
 
 
 class MideaDishwasherTimeRemainingSensor(MideaDishwasherEntity, SensorEntity):
-    """Duration sensor for minutes remaining in the running cycle."""
+    """Time left in the running cycle."""
 
-    _attr_translation_key = "time_remaining"
-    _attr_icon = "mdi:timer-sand"
     _attr_device_class = SensorDeviceClass.DURATION
+    _attr_icon = "mdi:timer-sand"
     _attr_native_unit_of_measurement = UnitOfTime.MINUTES
     _attr_suggested_unit_of_measurement = UnitOfTime.HOURS
+    _attr_translation_key = "time_remaining"
 
     @property
     def unique_id(self) -> str:
-        """Return a unique id derived from entry id."""
+        """Return a unique id derived from the config entry id."""
         return f"{self.coordinator.config_entry.entry_id}_time_remaining"
 
     @property
     def native_value(self) -> int | None:
-        """Return the left_time minutes from the latest status payload."""
-        data: MideaDishwasherStatusData | None = self.coordinator.data
-        if data is None:
-            return None
-        return data["left_time"]
+        """Return the minutes left, or None when no cycle is running."""
+        return self.coordinator.data.left_time

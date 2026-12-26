@@ -69,7 +69,6 @@ async def async_setup_entry(
     entry.runtime_data = MideaDishwasherData(client=client, coordinator=coordinator)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     return True
 
 
@@ -79,11 +78,3 @@ async def async_unload_entry(
 ) -> bool:
     """Unload a config entry."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
-
-
-async def async_reload_entry(
-    hass: HomeAssistant,
-    entry: MideaDishwasherConfigEntry,
-) -> None:
-    """Reload a config entry."""
-    await hass.config_entries.async_reload(entry.entry_id)

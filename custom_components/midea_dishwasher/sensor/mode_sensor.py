@@ -1,40 +1,25 @@
-"""Mode sensor: program currently selected on the dishwasher."""
-
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
+"""Sensor of the program."""
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 
-from ..entity import MideaDishwasherEntity
-from ..labels import MODE_LABELS
-
-if TYPE_CHECKING:
-    from ..data import MideaDishwasherStatusData
+from ..api import MODE_LABELS
+from ..entities import MideaDishwasherEntity
 
 
 class MideaDishwasherModeSensor(MideaDishwasherEntity, SensorEntity):
-    """Enum sensor for the program (Mode) currently selected on the device."""
+    """Program selected on the dishwasher."""
 
-    _attr_translation_key = "mode"
-    _attr_icon = "mdi:auto-mode"
     _attr_device_class = SensorDeviceClass.ENUM
+    _attr_icon = "mdi:auto-mode"
+    _attr_options = MODE_LABELS
+    _attr_translation_key = "mode"
 
     @property
     def unique_id(self) -> str:
-        """Return a unique id derived from entry id."""
+        """Return a unique id derived from the config entry id."""
         return f"{self.coordinator.config_entry.entry_id}_mode"
 
     @property
-    def options(self) -> list[str]:
-        """Return every program the library can report."""
-        return list(MODE_LABELS)
-
-    @property
     def native_value(self) -> str | None:
-        """Return the current program label, or None when no program is set."""
-        data: MideaDishwasherStatusData | None = self.coordinator.data
-        if data is None:
-            return None
-        mode = data["mode"]
-        return mode if mode in MODE_LABELS else None
+        """Return the program, or None when none is selected."""
+        return self.coordinator.data.mode

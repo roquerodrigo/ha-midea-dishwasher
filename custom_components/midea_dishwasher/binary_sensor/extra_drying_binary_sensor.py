@@ -1,32 +1,22 @@
-"""Extra-drying binary sensor: exposes the cycle's extra-drying flag."""
-
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
+"""Binary sensor of the extra drying."""
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
 
-from ..entity import MideaDishwasherEntity
-
-if TYPE_CHECKING:
-    from ..data import MideaDishwasherStatusData
+from ..entities import MideaDishwasherEntity
 
 
 class MideaDishwasherExtraDryingBinarySensor(MideaDishwasherEntity, BinarySensorEntity):
-    """Boolean indicator for the extra-drying flag of the current cycle."""
+    """Whether the current cycle has extra drying."""
 
-    _attr_translation_key = "extra_drying"
     _attr_icon = "mdi:weather-sunny"
+    _attr_translation_key = "extra_drying"
 
     @property
     def unique_id(self) -> str:
-        """Return a unique id derived from entry id."""
+        """Return a unique id derived from the config entry id."""
         return f"{self.coordinator.config_entry.entry_id}_extra_drying"
 
     @property
     def is_on(self) -> bool | None:
-        """Return True when extra drying is enabled, None before first refresh."""
-        data: MideaDishwasherStatusData | None = self.coordinator.data
-        if data is None:
-            return None
-        return data["extra_drying"]
+        """Return whether the cycle has extra drying."""
+        return self.coordinator.data.extra_drying

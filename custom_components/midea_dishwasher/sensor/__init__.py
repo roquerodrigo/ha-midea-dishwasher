@@ -1,6 +1,4 @@
-"""Sensor platform: re-exports each sensor entity class and wires the platform."""
-
-from __future__ import annotations
+"""Sensor platform for midea_dishwasher."""
 
 from typing import TYPE_CHECKING
 
@@ -14,39 +12,28 @@ from .time_remaining_sensor import MideaDishwasherTimeRemainingSensor
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
-    from homeassistant.helpers.entity_platform import AddEntitiesCallback
+    from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-    from ..data import MideaDishwasherConfigEntry
-
-__all__ = [
-    "MideaDishwasherCycleProgressSensor",
-    "MideaDishwasherErrorSensor",
-    "MideaDishwasherModeSensor",
-    "MideaDishwasherProgressSensor",
-    "MideaDishwasherStatusSensor",
-    "MideaDishwasherTemperatureSensor",
-    "MideaDishwasherTimeRemainingSensor",
-]
-
+    from ..models import MideaDishwasherConfigEntry
 
 PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
-    hass: HomeAssistant,  # noqa: ARG001
+    hass: HomeAssistant,  # noqa: ARG001 -- part of the signature Home Assistant calls
     entry: MideaDishwasherConfigEntry,
-    async_add_entities: AddEntitiesCallback,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up the sensor platform."""
+    """Set up the sensors of an entry."""
     coordinator = entry.runtime_data.coordinator
     async_add_entities(
         [
-            MideaDishwasherStatusSensor(coordinator),
+            MideaDishwasherCycleProgressSensor(coordinator),
+            MideaDishwasherErrorSensor(coordinator),
             MideaDishwasherModeSensor(coordinator),
             MideaDishwasherProgressSensor(coordinator),
-            MideaDishwasherCycleProgressSensor(coordinator),
-            MideaDishwasherTimeRemainingSensor(coordinator),
-            MideaDishwasherErrorSensor(coordinator),
+            MideaDishwasherStatusSensor(coordinator),
             MideaDishwasherTemperatureSensor(coordinator),
-        ],
+            MideaDishwasherTimeRemainingSensor(coordinator),
+        ]
     )

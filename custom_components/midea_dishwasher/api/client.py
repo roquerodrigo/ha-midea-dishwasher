@@ -1,9 +1,13 @@
 """Client that talks to the dishwasher over the LAN."""
 
+import asyncio
+import threading
+from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
 from midea_dishwasher_api import BrightLevel, Client, Mode, V3Error, V3Transport
 
+from ..const import LOGGER
 from .exceptions import (
     MideaDishwasherApiClientAuthenticationError,
     MideaDishwasherApiClientCommunicationError,
@@ -12,7 +16,7 @@ from .exceptions import (
 from .parsers import parse_status
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import AsyncIterator, Callable
 
     from homeassistant.core import HomeAssistant
 
@@ -21,10 +25,11 @@ if TYPE_CHECKING:
 
 class MideaDishwasherApiClient:
     """
-    Run the operations of the synchronous library in the executor.
+    Run the operations of the synchronous library in the executor, one at a time.
 
     Each operation opens its own session and closes it, which survives what a
-    long-lived connection would not, such as a router that forgets it.
+    long-lived connection would not, such as a router that forgets it. The lock
+    keeps them from overlapping, because the dishwasher accepts one connection.
     """
 
     def __init__(  # noqa: PLR0913, PLR0917 -- the address and the credentials are one bundle
@@ -43,6 +48,8 @@ class MideaDishwasherApiClient:
         self._device_id = device_id
         self._token = token
         self._key = key
+        self._lock = asyncio.Lock()
+        self._is_closed = False
 
     async def async_get_status(self) -> MideaDishwasherStatus:
         """Read the status of the dishwasher."""
@@ -74,11 +81,57 @@ class MideaDishwasherApiClient:
             lambda client: client.start_to_work(program, extra_drying=extra_drying),
         )
 
-    async def _async_run[Result](self, operation: Callable[[Client], Result]) -> Result:
-        """Run an operation in the executor."""
-        return await self._hass.async_add_executor_job(self._run, operation)
+    @asynccontextmanager
+    async def async_paused(self) -> AsyncIterator[None]:
+        """Leave the only connection of the dishwasher to somebody else meanwhile."""
+        async with self._lock:
+            yield
 
-    def _run[Result](self, operation: Callable[[Client], Result]) -> Result:
+    async def async_close(self) -> None:
+        """
+        Refuse any other operation and wait for the one in flight.
+
+        The library has no way to interrupt it. Its socket gives up after 10 s
+        without data at each step, so against a dishwasher that goes quiet this
+        takes about a minute at most. Once it returns, no connection is left.
+        """
+        self._is_closed = True
+        async with self._lock:
+            LOGGER.debug("Closed the client of the dishwasher")
+
+    async def _async_run[Result](self, operation: Callable[[Client], Result]) -> Result:
+        """
+        Run an operation in the executor.
+
+        A cancelled caller leaves at once, but its job does not: it may wait for a
+        free thread, and then it sends nothing, or already have a connection. So
+        the lock is released by the job, and no other connection opens until then.
+        """
+        await self._lock.acquire()
+        if self._is_closed:
+            self._lock.release()
+            msg = "Failed to reach the dishwasher: the client is closed"
+            raise MideaDishwasherApiClientCommunicationError(msg)
+        is_cancelled = threading.Event()
+        job = self._hass.async_add_executor_job(self._run, operation, is_cancelled)
+        job.add_done_callback(self._async_finish)
+        try:
+            await asyncio.wait({job})
+            return job.result()
+        except asyncio.CancelledError:
+            is_cancelled.set()
+            raise
+
+    def _async_finish[Result](self, job: asyncio.Future[Result]) -> None:
+        """Let the next operation run."""
+        self._lock.release()
+        if not job.cancelled():
+            # Nobody else reads the error of a job whose caller was cancelled.
+            job.exception()
+
+    def _run[Result](
+        self, operation: Callable[[Client], Result], is_cancelled: threading.Event
+    ) -> Result:
         """Open a session, run the operation and close the session."""
         transport = V3Transport(
             host=self._host,
@@ -88,7 +141,9 @@ class MideaDishwasherApiClient:
             key=self._key,
         )
         try:
+            _raise_if_cancelled(is_cancelled)
             _connect(transport)
+            _raise_if_cancelled(is_cancelled)
             return operation(Client(send=transport))
         except V3Error as exception:
             # The handshake proved the credentials, so what fails after it is
@@ -102,6 +157,13 @@ class MideaDishwasherApiClient:
         finally:
             # The library leaves the socket open when the handshake fails.
             transport.close()
+
+
+def _raise_if_cancelled(is_cancelled: threading.Event) -> None:
+    """Stop before the next step of an operation nobody waits for any more."""
+    if is_cancelled.is_set():
+        msg = "Failed to reach the dishwasher: the operation was cancelled"
+        raise MideaDishwasherApiClientError(msg)
 
 
 def _connect(transport: V3Transport) -> None:

@@ -64,6 +64,8 @@ BROKEN_ANSWERS = [
     pytest.param(build_header(32, TYPE_ERROR) + bytes(34), id="error packet"),
     pytest.param(build_header(46, TYPE_ENCRYPTED_RESPONSE) + bytes(48), id="unsigned"),
 ]
+# The body of an answer that carries no status.
+ACKNOWLEDGEMENT = b"\x01\x00"
 NOT_A_FRAME = v2_pack(DEVICE_ID, b"not a frame of a dishwasher")
 
 
@@ -123,9 +125,10 @@ class FakeDishwasher:
         self.unreachable: OSError | None = None
         # Raw bytes that replace an answer; the connection closes after them.
         self.handshake: bytes | None = None
+        self.answer: bytes | None = None
         # The same, one per connection, until they run out.
         self.handshakes: list[bytes] = []
-        self.answer: bytes | None = None
+        self.answers: list[bytes] = []
         # Replaces what is inside a well formed answer.
         self.packet: bytes | None = None
         # Keep quiet instead of closing once there is nothing left to read.
@@ -136,6 +139,9 @@ class FakeDishwasher:
         self.may_answer = threading.Event()
         self.may_answer.set()
         self.was_asked = threading.Event()
+        self.was_reached = threading.Event()
+        self.may_shake_hands = threading.Event()
+        self.may_shake_hands.set()
 
     @property
     def open_connections(self) -> int:
@@ -180,12 +186,15 @@ class FakeConnection:
 
     def recv(self, size: int) -> bytes:
         if not self._inbound and self._dishwasher.is_silent:
-            raise TimeoutError
+            msg = "timed out"
+            raise TimeoutError(msg)
         chunk = bytes(self._inbound[:size])
         del self._inbound[:size]
         return chunk
 
     def _shake_hands(self) -> bytes:
+        self._dishwasher.was_reached.set()
+        assert self._dishwasher.may_shake_hands.wait(10)
         plain = os.urandom(32)
         key = self._dishwasher.key
         response = (
@@ -209,6 +218,8 @@ class FakeConnection:
             self._dishwasher.commands.append(body)
         self._dishwasher.was_asked.set()
         assert self._dishwasher.may_answer.wait(10)
+        if self._dishwasher.answers:
+            return self._dishwasher.answers.pop(0)
         if self._dishwasher.answer is not None:
             return self._dishwasher.answer
         packet = self._dishwasher.packet or v2_pack(

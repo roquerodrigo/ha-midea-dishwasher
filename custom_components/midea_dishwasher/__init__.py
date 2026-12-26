@@ -60,6 +60,8 @@ async def async_setup_entry(
         token=bytes.fromhex(config["token"]),
         key=bytes.fromhex(config["key"]),
     )
+    # Only for a setup that fails, which is never unloaded.
+    entry.async_on_unload(client.async_close)
     coordinator = MideaDishwasherStatusCoordinator(
         hass=hass,
         config_entry=entry,
@@ -79,8 +81,16 @@ async def async_unload_entry(
     hass: HomeAssistant,
     entry: MideaDishwasherConfigEntry,
 ) -> bool:
-    """Unload a config entry."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    """
+    Unload a config entry once the dishwasher has no connection of it left.
+
+    Home Assistant awaits this without a limit, unlike what ``async_on_unload``
+    returns, so a reload never opens a second connection.
+    """
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
+    await entry.runtime_data.client.async_close()
+    return True
 
 
 async def async_remove_entry(

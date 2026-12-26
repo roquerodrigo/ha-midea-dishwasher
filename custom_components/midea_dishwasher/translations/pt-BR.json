@@ -14,7 +14,7 @@
             },
             "reauth_confirm": {
                 "title": "Re-autenticar lava-louças",
-                "description": "Suas credenciais não são mais válidas. Informe os valores atualizados.",
+                "description": "A lava-louças recusou o token e a chave várias vezes seguidas. Informe os atuais. Se ela só estava ocupada, este pedido some quando voltar a responder.",
                 "data": {
                     "host": "Endereço IP",
                     "port": "Porta",
@@ -36,7 +36,7 @@
             }
         },
         "error": {
-            "auth": "A lava-louças rejeitou o token/chave.",
+            "auth": "A lava-louças recusou o token e a chave. Se estiverem corretos, ela pode estar ocupada: tente de novo.",
             "connection": "Não foi possível alcançar a lava-louças na rede.",
             "invalid_credentials": "Token deve ter 128 caracteres hex e chave 64 caracteres hex.",
             "unknown": "Ocorreu um erro desconhecido."
@@ -81,6 +81,9 @@
         },
         "entry_not_loaded": {
             "message": "A entrada {entry_id} do Midea Dishwasher não está carregada."
+        },
+        "update_failed": {
+            "message": "Falha ao ler a lava-louças: {error}"
         }
     },
     "device": {

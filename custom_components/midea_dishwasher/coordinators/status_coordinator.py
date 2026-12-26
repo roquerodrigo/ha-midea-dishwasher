@@ -2,18 +2,31 @@
 
 from typing import TYPE_CHECKING
 
-from homeassistant.exceptions import ConfigEntryAuthFailed
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.config_entries import SOURCE_REAUTH
+from homeassistant.helpers.update_coordinator import (
+    DataUpdateCoordinator,
+    UpdateFailed,
+    UpdateFailedUnreachable,
+)
 
 from ..api import (
     MideaDishwasherApiClientAuthenticationError,
     MideaDishwasherApiClientCommunicationError,
     MideaDishwasherApiClientError,
 )
-from ..const import DOMAIN, LOGGER, UNREACHABLE_POLLS_BEFORE_ISSUE
+from ..const import (
+    DOMAIN,
+    LOGGER,
+    REFUSED_HANDSHAKES_BEFORE_REAUTH,
+    UNREACHABLE_POLLS_BEFORE_ISSUE,
+)
 from ..repairs import (
     async_clear_unreachable_device_issue,
     async_raise_unreachable_device_issue,
+)
+from .refused_handshakes import (
+    async_count_refused_handshake,
+    async_forget_refused_handshakes,
 )
 
 if TYPE_CHECKING:
@@ -26,7 +39,12 @@ if TYPE_CHECKING:
 
 
 class MideaDishwasherStatusCoordinator(DataUpdateCoordinator["MideaDishwasherStatus"]):
-    """Poll the status of one dishwasher."""
+    """
+    Poll the status of one dishwasher.
+
+    A failed poll makes the entities unavailable at once, with no grace period: a
+    dishwasher that left the network is itself the news.
+    """
 
     config_entry: MideaDishwasherConfigEntry
 
@@ -54,18 +72,52 @@ class MideaDishwasherStatusCoordinator(DataUpdateCoordinator["MideaDishwasherSta
         try:
             status = await self._client.async_get_status()
         except MideaDishwasherApiClientAuthenticationError as exception:
-            raise ConfigEntryAuthFailed(exception) from exception
-        except MideaDishwasherApiClientCommunicationError as exception:
-            self._register_unreachable_poll()
-            raise UpdateFailed(exception) from exception
+            self._register_refused_handshake()
+            raise _failed(UpdateFailed, exception) from exception
         except MideaDishwasherApiClientError as exception:
-            raise UpdateFailed(exception) from exception
+            async_forget_refused_handshakes(self.hass, self.config_entry.entry_id)
+            if isinstance(exception, MideaDishwasherApiClientCommunicationError):
+                self._register_unreachable_poll()
+                raise _failed(UpdateFailedUnreachable, exception) from exception
+            raise _failed(UpdateFailed, exception) from exception
         self._unreachable_polls = 0
         async_clear_unreachable_device_issue(self.hass)
+        async_forget_refused_handshakes(self.hass, self.config_entry.entry_id)
+        self._withdraw_reauth()
         return status
+
+    def _register_refused_handshake(self) -> None:
+        """
+        Count a refused handshake, asking for credentials once there are several.
+
+        A wrong token looks like a dishwasher that is busy or starting. So the
+        failure is never ``ConfigEntryAuthFailed``, which would stop the polling
+        and the retries of the setup, and an entry with good credentials recovers
+        on its own. Home Assistant opens no second form for the same entry.
+        """
+        count = async_count_refused_handshake(self.hass, self.config_entry.entry_id)
+        if count >= REFUSED_HANDSHAKES_BEFORE_REAUTH:
+            self.config_entry.async_start_reauth(self.hass)
+
+    def _withdraw_reauth(self) -> None:
+        """Close the request for credentials, since the current ones work."""
+        flows = self.config_entry.async_get_active_flows(self.hass, {SOURCE_REAUTH})
+        for flow in list(flows):
+            self.hass.config_entries.flow.async_abort(flow["flow_id"])
 
     def _register_unreachable_poll(self) -> None:
         """Count a poll nobody answered, raising the repair issue once persistent."""
         self._unreachable_polls += 1
         if self._unreachable_polls >= UNREACHABLE_POLLS_BEFORE_ISSUE:
             async_raise_unreachable_device_issue(self.hass)
+
+
+def _failed[Failure: UpdateFailed](
+    failure: type[Failure], exception: MideaDishwasherApiClientError
+) -> Failure:
+    """Return the failure of a poll with its reason, translated."""
+    return failure(
+        translation_domain=DOMAIN,
+        translation_key="update_failed",
+        translation_placeholders={"error": str(exception)},
+    )

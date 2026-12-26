@@ -5,7 +5,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from custom_components.midea_dishwasher.const import DOMAIN
 
 from .conftest import USER_INPUT
-from .dishwasher import REJECTED_HANDSHAKE
+from .dishwasher import NOT_A_FRAME, REJECTED_HANDSHAKE
 
 NEW_INPUT = {**USER_INPUT, "host": "192.168.5.101"}
 OTHER_DISHWASHER = {**USER_INPUT, "device_id": 999}
@@ -22,6 +22,8 @@ ERRORS = pytest.mark.parametrize(
         ({"handshake": REJECTED_HANDSHAKE}, "auth"),
         ({"unreachable": OSError(113, "No route to host")}, "connection"),
         ({"unreachable": ConnectionRefusedError()}, "connection"),
+        ({"answer": b""}, "connection"),
+        ({"packet": NOT_A_FRAME}, "unknown"),
     ],
 )
 MALFORMED = pytest.mark.parametrize(

@@ -14,7 +14,7 @@
             },
             "reauth_confirm": {
                 "title": "Re-authenticate dishwasher",
-                "description": "Your credentials are no longer valid. Enter the updated values.",
+                "description": "The dishwasher refused the token and key several times in a row. Enter the current ones. If the dishwasher was only busy, this request goes away once it answers again.",
                 "data": {
                     "host": "IP address",
                     "port": "Port",
@@ -36,7 +36,7 @@
             }
         },
         "error": {
-            "auth": "The dishwasher rejected the token/key.",
+            "auth": "The dishwasher refused the token and key. If they are right, it may be busy, so try again.",
             "connection": "Unable to reach the dishwasher on the network.",
             "invalid_credentials": "Token must be 128 hex chars and key 64 hex chars.",
             "unknown": "Unknown error occurred."
@@ -81,6 +81,9 @@
         },
         "entry_not_loaded": {
             "message": "The Midea Dishwasher entry {entry_id} is not loaded."
+        },
+        "update_failed": {
+            "message": "Failed to read the dishwasher: {error}"
         }
     },
     "device": {

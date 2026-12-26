@@ -2,14 +2,7 @@
 
 from typing import TYPE_CHECKING
 
-from midea_dishwasher_api import (
-    BrightLevel,
-    Client,
-    FrameError,
-    Mode,
-    V3Error,
-    V3Transport,
-)
+from midea_dishwasher_api import BrightLevel, Client, Mode, V3Error, V3Transport
 
 from .exceptions import (
     MideaDishwasherApiClientAuthenticationError,
@@ -86,22 +79,43 @@ class MideaDishwasherApiClient:
         return await self._hass.async_add_executor_job(self._run, operation)
 
     def _run[Result](self, operation: Callable[[Client], Result]) -> Result:
+        """Open a session, run the operation and close the session."""
+        transport = V3Transport(
+            host=self._host,
+            port=self._port,
+            device_id=self._device_id,
+            token=self._token,
+            key=self._key,
+        )
         try:
-            with V3Transport(
-                host=self._host,
-                port=self._port,
-                device_id=self._device_id,
-                token=self._token,
-                key=self._key,
-            ) as transport:
-                return operation(Client(send=transport))
+            _connect(transport)
+            return operation(Client(send=transport))
         except V3Error as exception:
-            # The library raises the same error when the network fails.
-            if isinstance(exception.__cause__, OSError):
-                msg = f"Network error talking to device - {exception}"
-                raise MideaDishwasherApiClientCommunicationError(msg) from exception
-            msg = f"LAN session error - {exception}"
-            raise MideaDishwasherApiClientAuthenticationError(msg) from exception
-        except FrameError as exception:
-            msg = f"Malformed frame from device - {exception}"
+            # The handshake proved the credentials, so what fails after it is
+            # the connection.
+            msg = _describe(exception)
+            raise MideaDishwasherApiClientCommunicationError(msg) from exception
+        except (ValueError, OverflowError) as exception:
+            # A malformed frame, or what the cryptography raises for one.
+            msg = f"Failed to talk to the dishwasher: {exception}"
             raise MideaDishwasherApiClientError(msg) from exception
+        finally:
+            # The library leaves the socket open when the handshake fails.
+            transport.close()
+
+
+def _connect(transport: V3Transport) -> None:
+    """Open the session, telling a refused handshake from a network failure."""
+    try:
+        transport.connect()
+    except V3Error as exception:
+        msg = _describe(exception)
+        if isinstance(exception.__cause__, OSError):
+            raise MideaDishwasherApiClientCommunicationError(msg) from exception
+        raise MideaDishwasherApiClientAuthenticationError(msg) from exception
+
+
+def _describe(exception: V3Error) -> str:
+    """Return the reason of a failure without the address the library adds to it."""
+    cause = str(exception.__cause__ or "")
+    return f"Failed to reach the dishwasher: {cause}" if cause else str(exception)

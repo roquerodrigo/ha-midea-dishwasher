@@ -13,6 +13,9 @@ MIN_SCAN_INTERVAL_SECONDS = 10
 
 UNREACHABLE_POLLS_BEFORE_ISSUE = 3
 
+# How many handshakes in a row have to fail before the credentials are the suspect.
+REFUSED_HANDSHAKES_BEFORE_REAUTH = 3
+
 CONF_KEY = "key"
 
 TOKEN_HEX_LENGTH = 128

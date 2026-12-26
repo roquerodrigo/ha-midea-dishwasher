@@ -1,5 +1,5 @@
-"""Base API client exception."""
+"""Base error of the client."""
 
 
 class MideaDishwasherApiClientError(Exception):
-    """Exception to indicate a general API error."""
+    """Any failure of the client, such as an answer that makes no sense."""

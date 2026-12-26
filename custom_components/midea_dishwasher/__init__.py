@@ -8,7 +8,10 @@ from homeassistant.helpers import config_validation as cv
 
 from .api import MideaDishwasherApiClient
 from .const import DEFAULT_SCAN_INTERVAL_SECONDS, DOMAIN
-from .coordinators import MideaDishwasherStatusCoordinator
+from .coordinators import (
+    MideaDishwasherStatusCoordinator,
+    async_forget_refused_handshakes,
+)
 from .models import MideaDishwasherData
 from .services import async_register_services
 
@@ -78,3 +81,11 @@ async def async_unload_entry(
 ) -> bool:
     """Unload a config entry."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(
+    hass: HomeAssistant,
+    entry: MideaDishwasherConfigEntry,
+) -> None:
+    """Forget what outlives an entry that was never loaded or failed to unload."""
+    async_forget_refused_handshakes(hass, entry.entry_id)

@@ -8,10 +8,11 @@ library really does.
 import os
 import threading
 from contextlib import contextmanager
-from hashlib import sha256
+from hashlib import md5, sha256
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 
+import pytest
 from midea_dishwasher_api.protocol import assemble_frame, parse_frame
 from midea_dishwasher_api.security import Security, v2_pack, v2_unpack
 from midea_dishwasher_api.security.crypto import (
@@ -20,6 +21,9 @@ from midea_dishwasher_api.security.crypto import (
     TYPE_ENCRYPTED_RESPONSE,
     TYPE_ERROR,
     TYPE_HANDSHAKE_RESPONSE,
+    V2_HEADER_LEN,
+    V2_SIGN_KEY,
+    V2_SIGN_LEN,
     aes_cbc_decrypt,
     aes_cbc_encrypt,
     build_header,
@@ -43,6 +47,24 @@ RINSE_AID_LACK = 0x02
 SALT_LACK = 0x04
 
 REJECTED_HANDSHAKE = build_header(0, TYPE_ERROR) + b"\x00\x00"
+# What a wrong token and a passing failure both look like.
+REFUSED_HANDSHAKES = [
+    pytest.param(REJECTED_HANDSHAKE, id="error packet"),
+    pytest.param(b"", id="hung up"),
+    pytest.param(b"\x83\x70\x00", id="hung up halfway"),
+    pytest.param(b"GARBAGE", id="bad magic"),
+    pytest.param(build_header(64, 0x07) + bytes(66), id="unknown type"),
+    pytest.param(build_header(64, TYPE_HANDSHAKE_RESPONSE) + bytes(66), id="unsigned"),
+]
+BROKEN_ANSWERS = [
+    pytest.param(b"", id="hung up"),
+    pytest.param(b"\x83\x70\x00", id="hung up halfway"),
+    pytest.param(b"GARBAGE", id="bad magic"),
+    pytest.param(build_header(64, 0x07) + bytes(66), id="unknown type"),
+    pytest.param(build_header(32, TYPE_ERROR) + bytes(34), id="error packet"),
+    pytest.param(build_header(46, TYPE_ENCRYPTED_RESPONSE) + bytes(48), id="unsigned"),
+]
+NOT_A_FRAME = v2_pack(DEVICE_ID, b"not a frame of a dishwasher")
 
 
 FIELD_OFFSETS = {
@@ -78,6 +100,19 @@ def status_body(**changes: int) -> bytes:
     return bytes(body)
 
 
+def _unaligned_packet() -> bytes:
+    """Return a signed packet whose ciphertext is not a whole number of blocks."""
+    header = bytearray(v2_pack(DEVICE_ID, b"")[:V2_HEADER_LEN])
+    ciphertext = bytes(5)
+    length = V2_HEADER_LEN + len(ciphertext) + V2_SIGN_LEN
+    header[4:6] = length.to_bytes(2, "little")
+    packet = bytes(header) + ciphertext
+    return packet + md5(packet + V2_SIGN_KEY, usedforsecurity=False).digest()
+
+
+UNALIGNED_PACKET = _unaligned_packet()
+
+
 class FakeDishwasher:
     """What the dishwasher answers, and what it was asked for."""
 
@@ -88,7 +123,11 @@ class FakeDishwasher:
         self.unreachable: OSError | None = None
         # Raw bytes that replace an answer; the connection closes after them.
         self.handshake: bytes | None = None
+        # The same, one per connection, until they run out.
+        self.handshakes: list[bytes] = []
         self.answer: bytes | None = None
+        # Replaces what is inside a well formed answer.
+        self.packet: bytes | None = None
         # Keep quiet instead of closing once there is nothing left to read.
         self.is_silent = False
         self.commands: list[bytes] = []
@@ -157,6 +196,8 @@ class FakeConnection:
         )
         self._security = Security()
         self._security.authenticate(response, key)
+        if self._dishwasher.handshakes:
+            return self._dishwasher.handshakes.pop(0)
         if self._dishwasher.handshake is not None:
             return self._dishwasher.handshake
         return response
@@ -170,13 +211,12 @@ class FakeConnection:
         assert self._dishwasher.may_answer.wait(10)
         if self._dishwasher.answer is not None:
             return self._dishwasher.answer
-        return self.seal(v2_pack(DEVICE_ID, assemble_frame(self._body, msg_type)))
+        packet = self._dishwasher.packet or v2_pack(
+            DEVICE_ID, assemble_frame(self._dishwasher.status, msg_type)
+        )
+        return self._seal(packet)
 
-    @property
-    def _body(self) -> bytes:
-        return self._dishwasher.status
-
-    def seal(self, packet: bytes) -> bytes:
+    def _seal(self, packet: bytes) -> bytes:
         """Encrypt a packet the way the dishwasher does, signing its own type."""
         request = bytearray(self._security.encode(packet))
         request[5] = (request[5] & 0xF0) | TYPE_ENCRYPTED_RESPONSE

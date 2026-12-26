@@ -54,6 +54,8 @@ async def test_a_cycle_without_a_length_has_no_progress(progress):
     ("stored", "expected"),
     [
         ({"cycle_total_minutes": 84}, ("50", 84)),
+        # Shorter than the time left, so it belongs to another cycle.
+        ({"cycle_total_minutes": 20}, ("0", 42)),
         ({"cycle_total_minutes": "84"}, ("0", 42)),
         ({"cycle_total_minutes": 0}, ("0", 42)),
         ({}, ("0", 42)),

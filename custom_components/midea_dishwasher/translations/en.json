@@ -62,14 +62,7 @@
     "issues": {
         "unreachable_device": {
             "title": "Dishwasher is unreachable",
-            "fix_flow": {
-                "step": {
-                    "confirm": {
-                        "title": "Check your dishwasher",
-                        "description": "The dishwasher could not be reached on the LAN. Make sure it is powered on, on the same network, and that the IP address has not changed."
-                    }
-                }
-            }
+            "description": "**{name}** does not answer on the network. Make sure that the dishwasher is powered on and connected to the same network. If its IP address changed, open the integration and select **Reconfigure**. This notice goes away once the dishwasher answers."
         }
     },
     "exceptions": {

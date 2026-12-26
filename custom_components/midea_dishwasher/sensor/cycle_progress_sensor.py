@@ -18,8 +18,6 @@ if TYPE_CHECKING:
 
 ATTR_CYCLE_TOTAL_MINUTES = "cycle_total_minutes"
 
-_FULL_PERCENTAGE = 100
-
 
 class MideaDishwasherCycleProgressSensor(
     MideaDishwasherEntity, RestoreEntity, SensorEntity
@@ -52,10 +50,9 @@ class MideaDishwasherCycleProgressSensor(
         """Return the elapsed percentage, or None when no cycle is running."""
         left_time = self.coordinator.data.left_time if self._is_running() else None
         total = self._cycle_total_minutes
-        if left_time is None or total is None or total <= 0:
+        if left_time is None or not total:
             return None
-        elapsed_percentage = round((total - left_time) / total * 100)
-        return min(max(elapsed_percentage, 0), _FULL_PERCENTAGE)
+        return round((total - left_time) / total * 100)
 
     @property
     def extra_state_attributes(self) -> Mapping[str, int]:
